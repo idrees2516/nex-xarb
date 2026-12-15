@@ -36,7 +36,11 @@ impl Book {
 
     /// Apply a level update (size ≤ 0 deletes).
     pub fn set_level(&mut self, is_bid: bool, price: f64, size: f64) {
-        let side = if is_bid { &mut self.bids } else { &mut self.asks };
+        let side = if is_bid {
+            &mut self.bids
+        } else {
+            &mut self.asks
+        };
         if size <= 0.0 || !price.is_finite() {
             side.remove(&key(price));
         } else {
@@ -77,7 +81,10 @@ impl Book {
         self.asks
             .iter()
             .take(n)
-            .map(|(k, s)| Level { p: *k as f64 / SCALE * 100.0, s: *s })
+            .map(|(k, s)| Level {
+                p: *k as f64 / SCALE * 100.0,
+                s: *s,
+            })
             .collect()
     }
 
@@ -87,7 +94,10 @@ impl Book {
             .iter()
             .rev()
             .take(n)
-            .map(|(k, s)| Level { p: *k as f64 / SCALE * 100.0, s: *s })
+            .map(|(k, s)| Level {
+                p: *k as f64 / SCALE * 100.0,
+                s: *s,
+            })
             .collect()
     }
 
@@ -95,7 +105,10 @@ impl Book {
     pub fn ask_ladder_usd(&self) -> Vec<Level> {
         self.asks
             .iter()
-            .map(|(k, s)| Level { p: *k as f64 / SCALE, s: *s })
+            .map(|(k, s)| Level {
+                p: *k as f64 / SCALE,
+                s: *s,
+            })
             .collect()
     }
 

@@ -32,6 +32,7 @@ pub use hedger::{
 };
 pub use settings::{FvModelSel, Settings};
 pub use state::{
-    BookTop, BinanceQuote, CaptureCounters, ChartPoint, HedgeEvent, MarketStatusView, SignalAction,
-    SignalLog, SideTrig, Snapshot, StatsBlock, Trade, TradeStatus, WindowInfo, SIDE_DOWN, SIDE_UP,
+    BinanceQuote, BookTop, CaptureCounters, ChartPoint, HedgeEvent, MarketStatusView, SideTrig,
+    SignalAction, SignalLog, Snapshot, StatsBlock, Trade, TradeStatus, WindowInfo, SIDE_DOWN,
+    SIDE_UP,
 };

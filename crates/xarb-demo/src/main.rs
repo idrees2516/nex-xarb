@@ -29,13 +29,18 @@ fn banner(title: &str) {
 
 fn main() {
     println!("nex-xarb — unified trading + prediction platform");
-    println!("venue: reverse-engineered Polymarket NEX (poc-pred) · engine: XARB v0.5 universe · Rust");
+    println!(
+        "venue: reverse-engineered Polymarket NEX (poc-pred) · engine: XARB v0.5 universe · Rust"
+    );
 
     // ── 1. boot the venue + engine + synthetic world ─────────────────────
     banner("1 · BOOT — the reverse-engineered venue");
     let mut engine = Engine::new(Settings::default(), SimVenue::default());
     let mut feed = SyntheticFeed::new(SEED, T0_MS);
-    println!("sim venue: trader + mirroring MM funded, {} series windows listed", UNIVERSE.len());
+    println!(
+        "sim venue: trader + mirroring MM funded, {} series windows listed",
+        UNIVERSE.len()
+    );
 
     // install every series' first window
     install_windows(&mut engine, &mut feed, T0_MS);
@@ -61,7 +66,12 @@ fn main() {
         for &(at, sym, rel) in &script {
             if t == T0_MS + at {
                 feed.jolt(sym, rel, 3_000);
-                println!("  [script] t+{}ms: {} jolt {:+.2}%", at / 1_000, sym, rel * 100.0);
+                println!(
+                    "  [script] t+{}ms: {} jolt {:+.2}%",
+                    at / 1_000,
+                    sym,
+                    rel * 100.0
+                );
             }
         }
         // world step
@@ -85,11 +95,20 @@ fn main() {
         let snap = engine.snapshot(now);
         if snap.trades.len() > prev_trades {
             for tr in snap.trades.iter().take(snap.trades.len() - prev_trades) {
-                fired_marks.push(format!("{} {} {} sh @ {:.1}¢", tr.market_label,
-                    if tr.side == 0 { "UP" } else { "DOWN" }, tr.shares, tr.price_c));
-                println!("  [FIRE] {} · {} shares @ {:.1}¢ · net edge {:.1}¢ [venue fill]",
-                    fired_marks.last().unwrap_or(&String::new()), tr.shares, tr.price_c,
-                    tr.net_edge_c.unwrap_or(0.0));
+                fired_marks.push(format!(
+                    "{} {} {} sh @ {:.1}¢",
+                    tr.market_label,
+                    if tr.side == 0 { "UP" } else { "DOWN" },
+                    tr.shares,
+                    tr.price_c
+                ));
+                println!(
+                    "  [FIRE] {} · {} shares @ {:.1}¢ · net edge {:.1}¢ [venue fill]",
+                    fired_marks.last().unwrap_or(&String::new()),
+                    tr.shares,
+                    tr.price_c,
+                    tr.net_edge_c.unwrap_or(0.0)
+                );
             }
             prev_trades = snap.trades.len();
         }
@@ -116,8 +135,12 @@ fn main() {
     banner("3 · THE ACCOUNTING");
     let now = feed.now_ms();
     let snap = engine.snapshot(now);
-    println!("signals: {}   trades: {}   hedge fills: {}",
-        snap.signals.len(), snap.trades.len(), snap.hedge_events.len());
+    println!(
+        "signals: {}   trades: {}   hedge fills: {}",
+        snap.signals.len(),
+        snap.trades.len(),
+        snap.hedge_events.len()
+    );
     for t in &snap.trades {
         println!(
             "  {:<8} {:<4} {:>4} sh @ {:>5.1}¢ → {:<7} pnl {:>+8.3}  (fee ${:.2} · hedge {} fills {})",
@@ -133,19 +156,33 @@ fn main() {
         );
     }
     let st = &snap.stats;
-    println!("\nrealized {:+.3} · unrealized {:+.3} · total {:+.3} USD",
-        st.pnl_realized, st.pnl_unrealized, st.pnl_realized + st.pnl_unrealized);
-    println!("wins {} · losses {} · early exits {} · win rate {:.0}%",
-        st.wins, st.losses, st.exits, st.win_rate);
-    println!("capture: {} opportunities · {} fired · {} missed (zero-miss proof) · avg net edge {:.1}¢",
-        snap.capture.opportunities, snap.capture.fired, snap.capture.missed, snap.avg_net_edge_c);
+    println!(
+        "\nrealized {:+.3} · unrealized {:+.3} · total {:+.3} USD",
+        st.pnl_realized,
+        st.pnl_unrealized,
+        st.pnl_realized + st.pnl_unrealized
+    );
+    println!(
+        "wins {} · losses {} · early exits {} · win rate {:.0}%",
+        st.wins, st.losses, st.exits, st.win_rate
+    );
+    println!(
+        "capture: {} opportunities · {} fired · {} missed (zero-miss proof) · avg net edge {:.1}¢",
+        snap.capture.opportunities, snap.capture.fired, snap.capture.missed, snap.avg_net_edge_c
+    );
 
     // ── 4. the venue — what the reverse-engineered engine actually did ───
     banner("4 · THE VENUE — the reverse-engineered Polymarket engine");
     let v = engine.venue();
     println!("journal events: {}", v.journal_len());
-    println!("taker fills executed on the pred engine: {}", v.venue().stats().commands);
-    println!("venue trader balance: ${:.2}", v.trader_balance() as f64 / 1e6);
+    println!(
+        "taker fills executed on the pred engine: {}",
+        v.venue().stats().commands
+    );
+    println!(
+        "venue trader balance: ${:.2}",
+        v.trader_balance() as f64 / 1e6
+    );
 
     // ── 5. the proofs ────────────────────────────────────────────────────
     banner("5 · THE PROOFS");
@@ -158,9 +195,11 @@ fn main() {
     let journal: Vec<poc_pred::Event> = v.venue().journal().to_vec();
     let replayed = poc_pred::PredVenue::replay(poc_pred::PredConfig::default(), &journal);
     let identical = replayed.journal() == v.venue().journal();
-    println!("✓ bit-for-bit replay: {} events rebuilt identically ({})",
+    println!(
+        "✓ bit-for-bit replay: {} events rebuilt identically ({})",
         journal.len(),
-        if identical { "PASS" } else { "FAIL" });
+        if identical { "PASS" } else { "FAIL" }
+    );
 
     // ── 6. the perp leg — the same platform trades perps/options too ─────
     banner("6 · THE PERP LEG — the Nex surface on the same engine");
@@ -180,7 +219,9 @@ fn install_windows(engine: &mut Engine<SimVenue>, feed: &mut SyntheticFeed, now_
                 .unwrap_or_else(|| feed.price(spec.binance_sym));
             let slug = xarb_core::slug_for(spec.series, epoch);
             let question = format!("{} Up or Down — window {}", spec.asset, epoch);
-            engine.venue_mut().list_series(spec.id, &slug, &question, epoch);
+            engine
+                .venue_mut()
+                .list_series(spec.id, &slug, &question, epoch);
             engine.set_window(
                 spec.id,
                 WindowInfo {
@@ -200,7 +241,12 @@ fn install_windows(engine: &mut Engine<SimVenue>, feed: &mut SyntheticFeed, now_
 }
 
 /// Mirror a synthetic book pair into the venue.
-fn mirror_book(engine: &mut Engine<SimVenue>, id: &str, up: &xarb_strategy::state::BookTop, dn: &xarb_strategy::state::BookTop) {
+fn mirror_book(
+    engine: &mut Engine<SimVenue>,
+    id: &str,
+    up: &xarb_strategy::state::BookTop,
+    dn: &xarb_strategy::state::BookTop,
+) {
     let epoch = engine
         .venue()
         .series_history(id)
@@ -214,7 +260,9 @@ fn mirror_book(engine: &mut Engine<SimVenue>, id: &str, up: &xarb_strategy::stat
     let up_asks: Vec<(f64, f64)> = up.asks.iter().map(|l| (l.p * 100.0, l.s)).collect();
     let dn_bids: Vec<(f64, f64)> = dn.bids.iter().map(|l| (l.p * 100.0, l.s)).collect();
     let dn_asks: Vec<(f64, f64)> = dn.asks.iter().map(|l| (l.p * 100.0, l.s)).collect();
-    engine.venue_mut().mirror_market(id, epoch, (&up_bids, &up_asks), (&dn_bids, &dn_asks));
+    engine
+        .venue_mut()
+        .mirror_market(id, epoch, (&up_bids, &up_asks), (&dn_bids, &dn_asks));
 }
 
 /// A compact perp session on the Nex surface (the perp/options CLOB that
@@ -245,7 +293,13 @@ fn perp_showcase() {
         account: taker,
         order: NexOrder::market("BTC-PERP", Side::Ask, 4),
     });
-    if let poc_nex::NexAck::Order { filled_lots, resting, rejected, .. } = ack {
+    if let poc_nex::NexAck::Order {
+        filled_lots,
+        resting,
+        rejected,
+        ..
+    } = ack
+    {
         println!("taker MARKET BUY 4 lots: filled {filled_lots} · resting {resting} · rejected {rejected:?}");
     }
     // atomic cancel-all — Nex's headline guarantee
@@ -253,6 +307,9 @@ fn perp_showcase() {
     if let poc_nex::NexAck::AllCancelled { cancelled } = ack {
         println!("atomic CANCEL-ALL: {cancelled} orders cancelled in one command");
     }
-    println!("perp venue journal: {} events · shadow divergences: {}",
-        venue.journal().len(), venue.shadow_divergences());
+    println!(
+        "perp venue journal: {} events · shadow divergences: {}",
+        venue.journal().len(),
+        venue.shadow_divergences()
+    );
 }

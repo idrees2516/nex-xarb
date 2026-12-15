@@ -76,7 +76,13 @@ pub struct SideTrig {
 }
 
 impl SideTrig {
-    pub const EMPTY: SideTrig = SideTrig { jump: false, above60: false, gap: false, all: false, net: false };
+    pub const EMPTY: SideTrig = SideTrig {
+        jump: false,
+        above60: false,
+        gap: false,
+        all: false,
+        net: false,
+    };
 }
 
 /// Signal severity / action.
@@ -282,4 +288,3 @@ pub struct Snapshot {
     pub trades: Vec<Trade>,
     pub hedge_events: Vec<HedgeEvent>,
 }
-

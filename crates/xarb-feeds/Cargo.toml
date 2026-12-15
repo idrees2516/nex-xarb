@@ -23,8 +23,15 @@ hex = { workspace = true }
 rand = { workspace = true }
 anyhow = { workspace = true }
 
-[lints]
-workspace = true
-
 [lints.rust]
+# ported from xarb-rs (per-item docs not carried); everything else inherited manually
+unsafe_code = "forbid"
 missing_docs = "allow"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"

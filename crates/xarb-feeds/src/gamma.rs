@@ -28,7 +28,9 @@ pub async fn discover_window(http: &reqwest::Client, epoch: u64) -> Result<Optio
         .send()
         .await?;
     let j: Value = resp.json().await?;
-    let arr = j.as_array().ok_or_else(|| anyhow::anyhow!("gamma: not an array"))?;
+    let arr = j
+        .as_array()
+        .ok_or_else(|| anyhow::anyhow!("gamma: not an array"))?;
     if arr.is_empty() {
         return Ok(None);
     }
@@ -46,7 +48,10 @@ pub async fn discover_window(http: &reqwest::Client, epoch: u64) -> Result<Optio
     if ids.len() < 2 {
         return Ok(None);
     }
-    let closed = market.get("closed").and_then(|c| c.as_bool()).unwrap_or(true);
+    let closed = market
+        .get("closed")
+        .and_then(|c| c.as_bool())
+        .unwrap_or(true);
     let accepting = market
         .get("acceptingOrders")
         .and_then(|a| a.as_bool())

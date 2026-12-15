@@ -44,8 +44,14 @@ pub enum Cmd {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let live = std::env::args().any(|a| a == "--live");
-    let port: u16 = std::env::var("XARB_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8080);
-    let seed: u64 = std::env::var("XARB_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5EED);
+    let port: u16 = std::env::var("XARB_PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(8080);
+    let seed: u64 = std::env::var("XARB_SEED")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0x5EED);
 
     // the engine thread owns the engine+venue exclusively; the API reads a
     // pre-serialized snapshot through ArcSwap (lock-free) and sends commands
@@ -64,7 +70,10 @@ async fn main() -> anyhow::Result<()> {
         })?;
 
     let app = axum::Router::new()
-        .route("/", axum::routing::get(|| async { axum::response::Html(dashboard::HTML) }))
+        .route(
+            "/",
+            axum::routing::get(|| async { axum::response::Html(dashboard::HTML) }),
+        )
         .route(
             "/api/snapshot",
             axum::routing::get({
@@ -75,7 +84,9 @@ async fn main() -> anyhow::Result<()> {
                         axum::response::Response::builder()
                             .header("content-type", "application/json")
                             .body(axum::body::Body::from((*snap.load_full()).clone()))
-                            .unwrap_or_else(|_| axum::response::Response::new(axum::body::Body::from("{}")))
+                            .unwrap_or_else(|_| {
+                                axum::response::Response::new(axum::body::Body::from("{}"))
+                            })
                     }
                 }
             }),
@@ -95,7 +106,11 @@ async fn main() -> anyhow::Result<()> {
                                     "stop" => Some(Cmd::Stop),
                                     "reset" => Some(Cmd::Reset),
                                     "settings" => {
-                                        let k = v.get("key").and_then(|k| k.as_str()).unwrap_or("").to_string();
+                                        let k = v
+                                            .get("key")
+                                            .and_then(|k| k.as_str())
+                                            .unwrap_or("")
+                                            .to_string();
                                         let val = v
                                             .get("value")
                                             .map(|x| match x {
@@ -103,12 +118,25 @@ async fn main() -> anyhow::Result<()> {
                                                 other => other.to_string(),
                                             })
                                             .unwrap_or_default();
-                                        if k.is_empty() { None } else { Some(Cmd::Setting(k, val)) }
+                                        if k.is_empty() {
+                                            None
+                                        } else {
+                                            Some(Cmd::Setting(k, val))
+                                        }
                                     }
                                     "market" => {
-                                        let id = v.get("id").and_then(|k| k.as_str()).unwrap_or("").to_string();
-                                        let on = v.get("on").and_then(|k| k.as_bool()).unwrap_or(true);
-                                        if id.is_empty() { None } else { Some(Cmd::Market(id, on)) }
+                                        let id = v
+                                            .get("id")
+                                            .and_then(|k| k.as_str())
+                                            .unwrap_or("")
+                                            .to_string();
+                                        let on =
+                                            v.get("on").and_then(|k| k.as_bool()).unwrap_or(true);
+                                        if id.is_empty() {
+                                            None
+                                        } else {
+                                            Some(Cmd::Market(id, on))
+                                        }
                                     }
                                     _ => None,
                                 };
@@ -125,12 +153,16 @@ async fn main() -> anyhow::Result<()> {
                                 axum::response::Response::builder()
                                     .header("content-type", "application/json")
                                     .body(axum::body::Body::from(body))
-                                    .unwrap_or_else(|_| axum::response::Response::new(axum::body::Body::from("{}")))
+                                    .unwrap_or_else(|_| {
+                                        axum::response::Response::new(axum::body::Body::from("{}"))
+                                    })
                             }
                             Err(_) => axum::response::Response::builder()
                                 .header("content-type", "application/json")
                                 .body(axum::body::Body::from(r#"{"ok":false,"error":"bad json"}"#))
-                                .unwrap_or_else(|_| axum::response::Response::new(axum::body::Body::from("{}"))),
+                                .unwrap_or_else(|_| {
+                                    axum::response::Response::new(axum::body::Body::from("{}"))
+                                }),
                         }
                     }
                 }
@@ -251,14 +283,20 @@ pub fn snapshot_json(engine: &mut Engine<SimVenue>, now_ms: u64, feed_note: &str
 
 /// Install the next window for every market that needs one (shared by both
 /// drivers).
-pub fn install_windows(engine: &mut Engine<SimVenue>, strike_of: impl Fn(&MarketSpec) -> f64, now_ms: u64) {
+pub fn install_windows(
+    engine: &mut Engine<SimVenue>,
+    strike_of: impl Fn(&MarketSpec) -> f64,
+    now_ms: u64,
+) {
     for spec in UNIVERSE.iter() {
         if engine.needs_window(spec.id, now_ms) {
             let epoch = now_ms / 1_000 / spec.window_sec * spec.window_sec;
             let strike = strike_of(spec);
             let slug = xarb_core::slug_for(spec.series, epoch);
             let question = format!("{} Up or Down — window {}", spec.asset, epoch);
-            engine.venue_mut().list_series(spec.id, &slug, &question, epoch);
+            engine
+                .venue_mut()
+                .list_series(spec.id, &slug, &question, epoch);
             engine.set_window(
                 spec.id,
                 WindowInfo {
@@ -278,7 +316,12 @@ pub fn install_windows(engine: &mut Engine<SimVenue>, strike_of: impl Fn(&Market
 
 /// Mirror an observed book pair into the venue.
 pub fn mirror_books(engine: &mut Engine<SimVenue>, id: &str, up: &BookTop, dn: &BookTop) {
-    let epoch = engine.venue().series_history(id).last().map(|m| m.epoch).unwrap_or(0);
+    let epoch = engine
+        .venue()
+        .series_history(id)
+        .last()
+        .map(|m| m.epoch)
+        .unwrap_or(0);
     if epoch == 0 {
         return;
     }
@@ -286,7 +329,9 @@ pub fn mirror_books(engine: &mut Engine<SimVenue>, id: &str, up: &BookTop, dn: &
     let up_asks: Vec<(f64, f64)> = up.asks.iter().map(|l| (l.p * 100.0, l.s)).collect();
     let dn_bids: Vec<(f64, f64)> = dn.bids.iter().map(|l| (l.p * 100.0, l.s)).collect();
     let dn_asks: Vec<(f64, f64)> = dn.asks.iter().map(|l| (l.p * 100.0, l.s)).collect();
-    engine.venue_mut().mirror_market(id, epoch, (&up_bids, &up_asks), (&dn_bids, &dn_asks));
+    engine
+        .venue_mut()
+        .mirror_market(id, epoch, (&up_bids, &up_asks), (&dn_bids, &dn_asks));
 }
 
 /// Default settings for the server run.

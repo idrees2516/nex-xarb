@@ -58,6 +58,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo run -p poc-demo --locked
 
+  xarb-demo:
+    name: XARB demo (full session on the RE venue)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo run --release -p xarb-demo --locked
+
   bench-smoke:
     name: Bench build + smoke
     runs-on: ubuntu-latest
@@ -66,7 +75,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build benchmarks
-        run: cargo build --release -p poc-bench -p poc-nex-bench --locked
+        run: cargo build --release -p poc-bench -p poc-nex-bench -p xarb-bench --locked
       - name: Stress smoke (fast scenarios)
         run: ./target/release/poc-bench stress
       - name: Nex comparison suite (quick)

@@ -4,7 +4,7 @@
 //! fees, complementary matching, resolution and redemption).
 
 use xarb_core::{fv_eff, FvModel, Level};
-use xarb_strategy::state::{BookTop, BinanceQuote, WindowInfo, SIDE_UP};
+use xarb_strategy::state::{BinanceQuote, BookTop, WindowInfo, SIDE_UP};
 use xarb_strategy::{Engine, Settings};
 use xarb_venue::{OutcomeToken, SimVenue};
 
@@ -36,7 +36,14 @@ fn vol_at(price: f64) -> f64 {
 }
 
 fn quote(bid: f64, ask: f64, last: f64) -> BinanceQuote {
-    BinanceQuote { best_bid: bid, best_ask: ask, last_price: last, vol_pts: vol_at(last), ticks_per_min: 0.0, lag_ms: 0.0 }
+    BinanceQuote {
+        best_bid: bid,
+        best_ask: ask,
+        last_price: last,
+        vol_pts: vol_at(last),
+        ticks_per_min: 0.0,
+        lag_ms: 0.0,
+    }
 }
 
 fn book(bid_c: f64, bid_sz: f64, ask_c: f64, ask_sz: f64) -> BookTop {
@@ -46,12 +53,24 @@ fn book(bid_c: f64, bid_sz: f64, ask_c: f64, ask_sz: f64) -> BookTop {
         ask: Some(ask_c),
         ask_sz,
         asks: vec![
-            Level { p: ask_c / 100.0, s: ask_sz },
-            Level { p: (ask_c + 1.0) / 100.0, s: ask_sz * 2.0 },
+            Level {
+                p: ask_c / 100.0,
+                s: ask_sz,
+            },
+            Level {
+                p: (ask_c + 1.0) / 100.0,
+                s: ask_sz * 2.0,
+            },
         ],
         bids: vec![
-            Level { p: bid_c / 100.0, s: bid_sz },
-            Level { p: (bid_c - 1.0) / 100.0, s: bid_sz * 2.0 },
+            Level {
+                p: bid_c / 100.0,
+                s: bid_sz,
+            },
+            Level {
+                p: (bid_c - 1.0) / 100.0,
+                s: bid_sz * 2.0,
+            },
         ],
         age_ms: 0,
     }
@@ -63,7 +82,8 @@ fn mirror(e: &mut Engine<SimVenue>, id: &str, up: &BookTop, dn: &BookTop) {
     let up_asks: Vec<(f64, f64)> = up.asks.iter().map(|l| (l.p * 100.0, l.s)).collect();
     let dn_bids: Vec<(f64, f64)> = dn.bids.iter().map(|l| (l.p * 100.0, l.s)).collect();
     let dn_asks: Vec<(f64, f64)> = dn.asks.iter().map(|l| (l.p * 100.0, l.s)).collect();
-    e.venue_mut().mirror_market(id, EPOCH, (&up_bids, &up_asks), (&dn_bids, &dn_asks));
+    e.venue_mut()
+        .mirror_market(id, EPOCH, (&up_bids, &up_asks), (&dn_bids, &dn_asks));
 }
 
 /// The spec example, generalized: strike 3,328 → ETH sprints to 3,333.3 →
@@ -73,13 +93,20 @@ fn mirror(e: &mut Engine<SimVenue>, id: &str, up: &BookTop, dn: &BookTop) {
 fn spec_example_fires_on_the_re_venue() {
     let mut e = eng();
     e.set_window("eth-5m", window(3_328.0));
-    e.venue_mut().list_series("eth-5m", "eth-updown-5m-1700", "ETH Up or Down?", EPOCH);
+    e.venue_mut()
+        .list_series("eth-5m", "eth-updown-5m-1700", "ETH Up or Down?", EPOCH);
     // strike-anchored start: FV ≈ 52¢ at K
     e.on_binance_tick("ETHUSDT", quote(3_327.9, 3_328.1, 3_328.0), T0 + 1_000);
     // stale PM book quoting ~53¢
     let stale = book(51.0, 500.0, 53.0, 500.0);
     let stale_dn = book(47.0, 500.0, 49.0, 500.0);
-    e.on_pm_book("eth-5m", stale.clone(), stale_dn.clone(), Some(1000), T0 + 1_100);
+    e.on_pm_book(
+        "eth-5m",
+        stale.clone(),
+        stale_dn.clone(),
+        Some(1000),
+        T0 + 1_100,
+    );
 
     // 6 seconds later: ETH sprints +8.5 (≈ +0.26%) → FV jumps to ~79¢
     let t_sprint = T0 + 7_000;
@@ -93,7 +120,10 @@ fn spec_example_fires_on_the_re_venue() {
         snap.trades.len(),
         1,
         "one trade must fire — signals: {:?}",
-        snap.signals.iter().map(|s| (s.action.as_str(), s.reason.clone())).collect::<Vec<_>>()
+        snap.signals
+            .iter()
+            .map(|s| (s.action.as_str(), s.reason.clone()))
+            .collect::<Vec<_>>()
     );
     let t = &snap.trades[0];
     assert_eq!(t.market, "eth-5m");
@@ -104,12 +134,20 @@ fn spec_example_fires_on_the_re_venue() {
     assert!((t.price_c - 53.0).abs() < 1e-6, "fill px {}¢", t.price_c);
     // entry fee actually charged by the venue: 1000 bps on the notional
     let expect_fee = 0.53 * 0.10 * t.shares as f64;
-    assert!((t.fee_usd - expect_fee).abs() < 0.02, "fee {} vs {}", t.fee_usd, expect_fee);
+    assert!(
+        (t.fee_usd - expect_fee).abs() < 0.02,
+        "fee {} vs {}",
+        t.fee_usd,
+        expect_fee
+    );
     // hedge opened: fractional delta short on ETH
     assert!(t.hedge_fills.unwrap_or(0) >= 1, "hedge must open");
     assert!(t.hedge_qty.unwrap_or(0.0) > 0.0);
     // the venue actually holds the trader's shares now
-    assert_eq!(e.venue().trader_shares("eth-5m", EPOCH, OutcomeToken::Up), t.shares);
+    assert_eq!(
+        e.venue().trader_shares("eth-5m", EPOCH, OutcomeToken::Up),
+        t.shares
+    );
     assert!(e.venue().invariants_hold().is_ok());
 }
 
@@ -120,16 +158,27 @@ fn cost_gate_rejects_full_ratio_mid_gamma() {
     let mut e = eng();
     e.apply_setting("hedgeRatio", "1.0"); // full replication cost
     e.set_window("btc-5m", window(83_200.0));
-    e.venue_mut().list_series("btc-5m", "btc-updown-5m-1700", "BTC Up or Down?", EPOCH);
+    e.venue_mut()
+        .list_series("btc-5m", "btc-updown-5m-1700", "BTC Up or Down?", EPOCH);
     e.on_binance_tick("BTCUSDT", quote(83_199.9, 83_200.1, 83_200.0), T0 + 1_000);
     // the original spec book: stale 56¢ ask against a 77.8¢ FV
     let stale = book(55.0, 500.0, 56.0, 500.0);
     let stale_dn = book(44.0, 500.0, 45.0, 500.0);
-    e.on_pm_book("btc-5m", stale.clone(), stale_dn.clone(), Some(1000), T0 + 1_100);
+    e.on_pm_book(
+        "btc-5m",
+        stale.clone(),
+        stale_dn.clone(),
+        Some(1000),
+        T0 + 1_100,
+    );
     // periodic ticks keep the 20s FV ring populated; the spec sprint
     // (+130 pts) lands with exactly 120 s left — the original example
     for k in 1..=89u64 {
-        e.on_binance_tick("BTCUSDT", quote(83_199.9, 83_200.1, 83_200.0), T0 + k * 2_000);
+        e.on_binance_tick(
+            "BTCUSDT",
+            quote(83_199.9, 83_200.1, 83_200.0),
+            T0 + k * 2_000,
+        );
     }
     let t_sprint = T0 + 180_000;
     e.on_binance_tick("BTCUSDT", quote(83_329.9, 83_330.1, 83_330.0), t_sprint);
@@ -137,12 +186,18 @@ fn cost_gate_rejects_full_ratio_mid_gamma() {
     e.on_pm_book("btc-5m", stale, stale_dn, Some(1000), t_sprint + 50);
 
     let snap = e.snapshot(t_sprint + 100);
-    assert!(snap.trades.is_empty(), "the cost gate must refuse the full-ratio mid-gamma entry");
+    assert!(
+        snap.trades.is_empty(),
+        "the cost gate must refuse the full-ratio mid-gamma entry"
+    );
     // and the refusal is logged with an explicit reason (zero-miss proof)
     assert!(
         snap.signals.iter().any(|s| s.reason.contains("net edge")),
         "found: {:?}",
-        snap.signals.iter().map(|s| s.reason.clone()).collect::<Vec<_>>()
+        snap.signals
+            .iter()
+            .map(|s| s.reason.clone())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -151,12 +206,19 @@ fn cost_gate_rejects_full_ratio_mid_gamma() {
 fn down_side_fires_on_mirror_trigger() {
     let mut e = eng();
     e.set_window("sol-5m", window(210.0));
-    e.venue_mut().list_series("sol-5m", "sol-updown-5m-1700", "SOL Up or Down?", EPOCH);
+    e.venue_mut()
+        .list_series("sol-5m", "sol-updown-5m-1700", "SOL Up or Down?", EPOCH);
     e.on_binance_tick("SOLUSDT", quote(209.98, 210.02, 210.0), T0 + 1_000);
     // start with UP-favored pricing
     let stale = book(63.0, 500.0, 65.0, 500.0);
     let stale_dn = book(35.0, 500.0, 37.0, 500.0);
-    e.on_pm_book("sol-5m", stale.clone(), stale_dn.clone(), Some(1000), T0 + 1_100);
+    e.on_pm_book(
+        "sol-5m",
+        stale.clone(),
+        stale_dn.clone(),
+        Some(1000),
+        T0 + 1_100,
+    );
     // SOL dumps −1.7%: FV_UP collapses, FV_DN > 60
     let t_sprint = T0 + 7_000;
     e.on_binance_tick("SOLUSDT", quote(206.4, 206.5, 206.45), t_sprint);
@@ -167,9 +229,16 @@ fn down_side_fires_on_mirror_trigger() {
     let snap = e.snapshot(t_sprint + 100);
     assert_eq!(snap.trades.len(), 1);
     let t = &snap.trades[0];
-    assert_eq!(t.side, xarb_strategy::state::SIDE_DOWN, "the DOWN side must fire");
+    assert_eq!(
+        t.side,
+        xarb_strategy::state::SIDE_DOWN,
+        "the DOWN side must fire"
+    );
     assert!((t.price_c - 37.0).abs() < 1e-6, "fill px {}", t.price_c);
-    assert_eq!(e.venue().trader_shares("sol-5m", EPOCH, OutcomeToken::Down), t.shares);
+    assert_eq!(
+        e.venue().trader_shares("sol-5m", EPOCH, OutcomeToken::Down),
+        t.shares
+    );
     assert!(e.venue().invariants_hold().is_ok());
 }
 
@@ -179,11 +248,18 @@ fn down_side_fires_on_mirror_trigger() {
 fn early_exit_banks_the_reprice() {
     let mut e = eng();
     e.set_window("eth-5m", window(3_328.0));
-    e.venue_mut().list_series("eth-5m", "eth-updown-5m-1700", "ETH Up or Down?", EPOCH);
+    e.venue_mut()
+        .list_series("eth-5m", "eth-updown-5m-1700", "ETH Up or Down?", EPOCH);
     e.on_binance_tick("ETHUSDT", quote(3_327.9, 3_328.1, 3_328.0), T0 + 1_000);
     let stale = book(51.0, 500.0, 53.0, 500.0);
     let stale_dn = book(47.0, 500.0, 49.0, 500.0);
-    e.on_pm_book("eth-5m", stale.clone(), stale_dn.clone(), Some(1000), T0 + 1_100);
+    e.on_pm_book(
+        "eth-5m",
+        stale.clone(),
+        stale_dn.clone(),
+        Some(1000),
+        T0 + 1_100,
+    );
     let t_sprint = T0 + 7_000;
     e.on_binance_tick("ETHUSDT", quote(3_336.4, 3_336.6, 3_336.5), t_sprint);
     mirror(&mut e, "eth-5m", &stale, &stale_dn);
@@ -212,7 +288,10 @@ fn early_exit_banks_the_reprice() {
     // 47 sh), so the net after fees + hedge slippage lands ≈ +$3.4
     assert!(t.pnl_usd.unwrap() > 2.0, "pnl {}", t.pnl_usd.unwrap());
     // shares sold back on the venue
-    assert_eq!(e.venue().trader_shares("eth-5m", EPOCH, OutcomeToken::Up), 0);
+    assert_eq!(
+        e.venue().trader_shares("eth-5m", EPOCH, OutcomeToken::Up),
+        0
+    );
     assert!(e.venue().invariants_hold().is_ok());
 }
 
@@ -222,11 +301,18 @@ fn early_exit_banks_the_reprice() {
 fn settlement_won_on_venue_resolution() {
     let mut e = eng();
     e.set_window("eth-5m", window(3_328.0));
-    e.venue_mut().list_series("eth-5m", "eth-updown-5m-1700", "ETH Up or Down?", EPOCH);
+    e.venue_mut()
+        .list_series("eth-5m", "eth-updown-5m-1700", "ETH Up or Down?", EPOCH);
     e.on_binance_tick("ETHUSDT", quote(3_327.9, 3_328.1, 3_328.0), T0 + 1_000);
     let stale = book(51.0, 500.0, 53.0, 500.0);
     let stale_dn = book(47.0, 500.0, 49.0, 500.0);
-    e.on_pm_book("eth-5m", stale.clone(), stale_dn.clone(), Some(1000), T0 + 1_100);
+    e.on_pm_book(
+        "eth-5m",
+        stale.clone(),
+        stale_dn.clone(),
+        Some(1000),
+        T0 + 1_100,
+    );
     let t_sprint = T0 + 7_000;
     e.on_binance_tick("ETHUSDT", quote(3_336.4, 3_336.6, 3_336.5), t_sprint);
     mirror(&mut e, "eth-5m", &stale, &stale_dn);
@@ -241,13 +327,23 @@ fn settlement_won_on_venue_resolution() {
 
     let snap = e.snapshot(t_end + 300);
     let t = snap.trades.iter().find(|t| t.id == entry.id).unwrap();
-    assert_eq!(t.status.as_str(), "WON", "UP won (final 3334 > strike 3328)");
+    assert_eq!(
+        t.status.as_str(),
+        "WON",
+        "UP won (final 3334 > strike 3328)"
+    );
     // exact PnL: shares×$1 − cost − fee + hedge pnl
     let expect = t.shares as f64 - t.cost_usd - t.fee_usd + t.hedge_pnl_usd.unwrap_or(0.0);
     assert!((t.pnl_usd.unwrap() - expect).abs() < 1e-9);
     // venue: redeemed — shares gone, proceeds credited
-    assert_eq!(e.venue().trader_shares("eth-5m", EPOCH, OutcomeToken::Up), 0);
-    assert!(e.venue().invariants_hold().is_ok(), "money conservation after settlement");
+    assert_eq!(
+        e.venue().trader_shares("eth-5m", EPOCH, OutcomeToken::Up),
+        0
+    );
+    assert!(
+        e.venue().invariants_hold().is_ok(),
+        "money conservation after settlement"
+    );
     // window rolled — the driver must supply the next one
     assert!(e.needs_window("eth-5m", t_end + 300));
 }
@@ -257,16 +353,29 @@ fn settlement_won_on_venue_resolution() {
 fn max_trades_per_window_guard() {
     let mut e = eng();
     e.set_window("doge-5m", window(0.42));
-    e.venue_mut().list_series("doge-5m", "doge-updown-5m-1700", "DOGE Up or Down?", EPOCH);
+    e.venue_mut()
+        .list_series("doge-5m", "doge-updown-5m-1700", "DOGE Up or Down?", EPOCH);
     e.on_binance_tick("DOGEUSDT", quote(0.419_99, 0.420_01, 0.42), T0 + 1_000);
     let stale = book(51.0, 500.0, 53.0, 500.0);
     let stale_dn = book(47.0, 500.0, 49.0, 500.0);
-    e.on_pm_book("doge-5m", stale.clone(), stale_dn.clone(), Some(1000), T0 + 1_100);
+    e.on_pm_book(
+        "doge-5m",
+        stale.clone(),
+        stale_dn.clone(),
+        Some(1000),
+        T0 + 1_100,
+    );
     // fire once
     let t1 = T0 + 7_000;
     e.on_binance_tick("DOGEUSDT", quote(0.423_8, 0.424_0, 0.423_9), t1);
     mirror(&mut e, "doge-5m", &stale, &stale_dn);
-    e.on_pm_book("doge-5m", stale.clone(), stale_dn.clone(), Some(1000), t1 + 50);
+    e.on_pm_book(
+        "doge-5m",
+        stale.clone(),
+        stale_dn.clone(),
+        Some(1000),
+        t1 + 50,
+    );
     assert_eq!(e.snapshot(t1 + 100).trades.len(), 1);
     // re-arm the trigger with dip→sprint cycles (a constant price has no
     // 5s jump): each sprint re-triggers try_fire, which the window guard
@@ -276,14 +385,25 @@ fn max_trades_per_window_guard() {
         let t_sprint2 = t_dip + 6_000;
         e.on_binance_tick("DOGEUSDT", quote(0.419_9, 0.420_1, 0.420_0), t_dip);
         e.on_binance_tick("DOGEUSDT", quote(0.423_8, 0.424_0, 0.423_9), t_sprint2);
-        e.on_pm_book("doge-5m", stale.clone(), stale_dn.clone(), Some(1000), t_sprint2 + 50);
+        e.on_pm_book(
+            "doge-5m",
+            stale.clone(),
+            stale_dn.clone(),
+            Some(1000),
+            t_sprint2 + 50,
+        );
     }
     let snap = e.snapshot(T0 + 70_000);
     assert_eq!(snap.trades.len(), 1, "max 1 trade per window (default)");
     assert!(
-        snap.signals.iter().any(|s| s.reason.contains("already open") || s.reason.contains("max trades")),
+        snap.signals
+            .iter()
+            .any(|s| s.reason.contains("already open") || s.reason.contains("max trades")),
         "guard must log: {:?}",
-        snap.signals.iter().map(|s| s.reason.clone()).collect::<Vec<_>>()
+        snap.signals
+            .iter()
+            .map(|s| s.reason.clone())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -293,7 +413,8 @@ fn deterministic_replay_of_the_same_stream() {
     fn run() -> (Vec<(u64, String, u64, f64, f64, f64)>, String) {
         let mut e = eng();
         e.set_window("eth-5m", window(3_328.0));
-        e.venue_mut().list_series("eth-5m", "eth-updown-5m-1700", "ETH Up or Down?", EPOCH);
+        e.venue_mut()
+            .list_series("eth-5m", "eth-updown-5m-1700", "ETH Up or Down?", EPOCH);
         for i in 0..60u64 {
             let px = 3_328.0 + ((i as f64) * 0.09).sin() * 2.0;
             let t = T0 + i * 500;
@@ -309,7 +430,16 @@ fn deterministic_replay_of_the_same_stream() {
         let trades = snap
             .trades
             .iter()
-            .map(|t| (t.id, t.market.clone(), t.shares, t.price_c, t.cost_usd, t.fee_usd))
+            .map(|t| {
+                (
+                    t.id,
+                    t.market.clone(),
+                    t.shares,
+                    t.price_c,
+                    t.cost_usd,
+                    t.fee_usd,
+                )
+            })
             .collect();
         let signals = snap
             .signals

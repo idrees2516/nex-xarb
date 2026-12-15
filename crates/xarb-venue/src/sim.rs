@@ -28,11 +28,11 @@
 
 use std::collections::HashMap;
 
-use poc_pred::order::{SignatureType, SignedOrder, SIDE_BUY, SIDE_SELL};
 use poc_pred::market::TICK_0_001;
+use poc_pred::order::{SignatureType, SignedOrder, SIDE_BUY, SIDE_SELL};
 use poc_pred::{
-    Command, Event, MarketId, PredAck, PredConfig, PredTif, PredVenue, Reject,
-    TokenId, MICRO_PER_DOLLAR,
+    Command, Event, MarketId, PredAck, PredConfig, PredTif, PredVenue, Reject, TokenId,
+    MICRO_PER_DOLLAR,
 };
 
 use crate::{ExecutionVenue, OutcomeToken, VenueFill};
@@ -113,19 +113,28 @@ impl SimVenue {
 
     /// List one up/down window for a series. Creates the market, opens it,
     /// splits MM inventory, and returns the handle.
-    pub fn list_series(&mut self, series_id: &str, slug: &str, question: &str, epoch: u64) -> SeriesMarket {
+    pub fn list_series(
+        &mut self,
+        series_id: &str,
+        slug: &str,
+        question: &str,
+        epoch: u64,
+    ) -> SeriesMarket {
         if let Some(m) = self.listed.get(&Self::key(series_id, epoch)) {
             return *m;
         }
-        let market = self
-            .venue
-            .create_market(slug, question, TICK_0_001, 5);
+        let market = self.venue.create_market(slug, question, TICK_0_001, 5);
         self.venue.open_market(market);
         let (yes, no) = {
             let m = self.venue.market(market).expect("just created");
             (m.yes_token, m.no_token)
         };
-        let handle = SeriesMarket { market, yes, no, epoch };
+        let handle = SeriesMarket {
+            market,
+            yes,
+            no,
+            epoch,
+        };
         // MM CTF split: $1 → 1 YES + 1 NO, the inventory both mirror sides
         // sell from (BUY-side mirrors reserve USDC instead).
         let ack = self.venue.execute(&Command::Split {
@@ -135,7 +144,10 @@ impl SimVenue {
         });
         let _ = ack;
         self.listed.insert(Self::key(series_id, epoch), handle);
-        self.history.entry(series_id.to_string()).or_default().push(handle);
+        self.history
+            .entry(series_id.to_string())
+            .or_default()
+            .push(handle);
         handle
     }
 
@@ -167,7 +179,9 @@ impl SimVenue {
         up: (&[(f64, f64)], &[(f64, f64)]),
         down: (&[(f64, f64)], &[(f64, f64)]),
     ) {
-        let Some(handle) = self.series(series_id, epoch) else { return };
+        let Some(handle) = self.series(series_id, epoch) else {
+            return;
+        };
         // cancel all MM orders on this market (both books), then re-rest
         let _ = self.venue.execute(&Command::CancelMarketOrders {
             account: self.mm,
@@ -192,7 +206,9 @@ impl SimVenue {
         if shares == 0 {
             return;
         }
-        let Some(price_micro) = cents_to_tick(price_c, TICK_0_001) else { return };
+        let Some(price_micro) = cents_to_tick(price_c, TICK_0_001) else {
+            return;
+        };
         if price_micro <= 0 || price_micro >= MICRO_PER_DOLLAR {
             return; // outside the (0, $1) band
         }
@@ -245,7 +261,9 @@ impl SimVenue {
 
     /// Resolve a series window: `up_won` records the $1 payout side.
     pub fn resolve_series(&mut self, series_id: &str, epoch: u64, up_won: bool) -> bool {
-        let Some(handle) = self.series(series_id, epoch) else { return false };
+        let Some(handle) = self.series(series_id, epoch) else {
+            return false;
+        };
         let payout: u16 = if up_won { 1000 } else { 0 };
         self.venue.resolve_market(handle.market, payout);
         true
@@ -254,7 +272,9 @@ impl SimVenue {
     /// Redeem every resolved token the trader still holds of a series
     /// window; returns the collateral proceeds (µ$).
     pub fn redeem(&mut self, series_id: &str, epoch: u64) -> u128 {
-        let Some(handle) = self.series(series_id, epoch) else { return 0 };
+        let Some(handle) = self.series(series_id, epoch) else {
+            return 0;
+        };
         let before = self.trader_cash();
         let _ = self.venue.execute(&Command::Redeem {
             account: self.trader,
@@ -285,7 +305,9 @@ impl SimVenue {
 
     /// Trader's held shares of a token.
     pub fn trader_shares(&self, series_id: &str, epoch: u64, token: OutcomeToken) -> u64 {
-        let Some(handle) = self.series(series_id, epoch) else { return 0 };
+        let Some(handle) = self.series(series_id, epoch) else {
+            return 0;
+        };
         let token_id = match token {
             OutcomeToken::Up => handle.yes,
             OutcomeToken::Down => handle.no,
@@ -319,13 +341,22 @@ impl SimVenue {
     }
 
     /// Best bid/ask (cents) of a token's mirrored book.
-    pub fn book_top(&self, series_id: &str, epoch: u64, token: OutcomeToken) -> (Option<f64>, Option<f64>) {
-        let Some(handle) = self.series(series_id, epoch) else { return (None, None) };
+    pub fn book_top(
+        &self,
+        series_id: &str,
+        epoch: u64,
+        token: OutcomeToken,
+    ) -> (Option<f64>, Option<f64>) {
+        let Some(handle) = self.series(series_id, epoch) else {
+            return (None, None);
+        };
         let token_id = match token {
             OutcomeToken::Up => handle.yes,
             OutcomeToken::Down => handle.no,
         };
-        let Some(book) = self.venue.state().books.get(&token_id) else { return (None, None) };
+        let Some(book) = self.venue.state().books.get(&token_id) else {
+            return (None, None);
+        };
         let tick = self
             .venue
             .state()
@@ -398,7 +429,9 @@ impl SimVenue {
         );
         let ack = self.venue.place(order, PredTif::Fak, TRADER_SECRET);
         let (our_order, rejected): (Option<u64>, Option<Reject>) = match &ack {
-            PredAck::Order { order_id, rejected, .. } => (*order_id, rejected.clone()),
+            PredAck::Order {
+                order_id, rejected, ..
+            } => (*order_id, rejected.clone()),
             _ => (None, None),
         };
         // aggregate this order's fills from the new journal slice
@@ -409,7 +442,8 @@ impl SimVenue {
             if let Event::TradeExecuted(t) = ev {
                 if t.taker_subaccount == self.trader && Some(t.taker_order_id) == our_order {
                     filled += t.qty_shares;
-                    cost += u128::from(t.taker_price_ticks) * u128::from(t.qty_shares)
+                    cost += u128::from(t.taker_price_ticks)
+                        * u128::from(t.qty_shares)
                         * u128::from(t.tick_micro);
                     fees += t.taker_fee_micro;
                 }
@@ -424,7 +458,13 @@ impl SimVenue {
         }
         self.taker_fills += 1;
         let avg_c = (cost as f64) / (filled as f64) / 10_000.0;
-        VenueFill { shares: filled, avg_price_c: avg_c, cost_micro: cost, fee_micro: fees, rejected: None }
+        VenueFill {
+            shares: filled,
+            avg_price_c: avg_c,
+            cost_micro: cost,
+            fee_micro: fees,
+            rejected: None,
+        }
     }
 }
 
@@ -497,8 +537,14 @@ mod tests {
         venue.mirror_market(
             series,
             epoch,
-            (&[(38.0, 500.0), (37.0, 500.0)], &[(40.0, 400.0), (41.0, 600.0)]),
-            (&[(60.0, 400.0), (59.0, 600.0)], &[(62.0, 500.0), (63.0, 500.0)]),
+            (
+                &[(38.0, 500.0), (37.0, 500.0)],
+                &[(40.0, 400.0), (41.0, 600.0)],
+            ),
+            (
+                &[(60.0, 400.0), (59.0, 600.0)],
+                &[(62.0, 500.0), (63.0, 500.0)],
+            ),
         );
     }
 
@@ -507,7 +553,12 @@ mod tests {
         let mut v = SimVenue::new(PredConfig::default());
         let series = "eth-5m";
         let epoch = 1_700_000_000_u64 / 300 * 300;
-        let handle = v.list_series(series, "eth-updown-5m-test", "ETH Up or Down — test window?", epoch);
+        let handle = v.list_series(
+            series,
+            "eth-updown-5m-test",
+            "ETH Up or Down — test window?",
+            epoch,
+        );
         assert!(handle.market > 0);
         mirror_bid_ask(&mut v, series, epoch);
 
@@ -520,9 +571,13 @@ mod tests {
         let fill = v.buy_taker(series, epoch, OutcomeToken::Up, 100, 42.0, 1000);
         assert!(fill.filled(), "fill rejected: {:?}", fill.rejected);
         assert_eq!(fill.shares, 100);
-        assert!((fill.avg_price_c - 40.0).abs() < 1e-6, "avg {}", fill.avg_price_c);
+        assert!(
+            (fill.avg_price_c - 40.0).abs() < 1e-6,
+            "avg {}",
+            fill.avg_price_c
+        );
         assert_eq!(fill.cost_micro, 40_000_000); // 100 sh × $0.40
-        // pred fee shape: notional × bps/10⁴ = $40 × 0.1 = $4
+                                                 // pred fee shape: notional × bps/10⁴ = $40 × 0.1 = $4
         assert_eq!(fill.fee_micro, 4_000_000);
 
         // trader holds the shares; reservation taken from cash
@@ -551,15 +606,29 @@ mod tests {
         let mut v = SimVenue::new(PredConfig::default());
         let series = "btc-5m";
         let epoch = 1_700_000_100_u64 / 300 * 300;
-        v.list_series(series, "btc-updown-5m-test", "BTC Up or Down — thin?", epoch);
-        v.mirror_market(series, epoch, (&[(30.0, 200.0)], &[(33.0, 30.0), (34.0, 50.0)]), (&[(50.0, 500.0)], &[(70.0, 200.0)]));
+        v.list_series(
+            series,
+            "btc-updown-5m-test",
+            "BTC Up or Down — thin?",
+            epoch,
+        );
+        v.mirror_market(
+            series,
+            epoch,
+            (&[(30.0, 200.0)], &[(33.0, 30.0), (34.0, 50.0)]),
+            (&[(50.0, 500.0)], &[(70.0, 200.0)]),
+        );
         // ask for 100 at ≤ 35¢ — only 80 available on the own book (the
         // DOWN side quotes deep, no complementary cross) → FAK fills 80,
         // kills the remaining 20
         let fill = v.buy_taker(series, epoch, OutcomeToken::Up, 100, 35.0, 1000);
         assert_eq!(fill.shares, 80);
         // 30 @ 33¢ + 50 @ 34¢ → (990 + 1700) / 80 = 33.625¢
-        assert!((fill.avg_price_c - 33.625).abs() < 1e-6, "avg {}", fill.avg_price_c);
+        assert!(
+            (fill.avg_price_c - 33.625).abs() < 1e-6,
+            "avg {}",
+            fill.avg_price_c
+        );
         assert!(v.invariants_hold().is_ok());
     }
 
@@ -569,7 +638,12 @@ mod tests {
         let series = "sol-5m";
         let epoch = 1_700_000_200_u64 / 300 * 300;
         v.list_series(series, "sol-updown-5m-test", "SOL Up or Down?", epoch);
-        v.mirror_market(series, epoch, (&[(50.0, 100.0)], &[(60.0, 100.0)]), (&[(40.0, 100.0)], &[(50.0, 100.0)]));
+        v.mirror_market(
+            series,
+            epoch,
+            (&[(50.0, 100.0)], &[(60.0, 100.0)]),
+            (&[(40.0, 100.0)], &[(50.0, 100.0)]),
+        );
         let fill = v.buy_taker(series, epoch, OutcomeToken::Up, 50, 55.0, 1000);
         assert!(!fill.filled());
         assert!(fill.rejected.is_some());
@@ -581,7 +655,12 @@ mod tests {
         let series = "xrp-5m";
         let epoch = 1_700_000_300_u64 / 300 * 300;
         v.list_series(series, "xrp-updown-5m-test", "XRP Up or Down?", epoch);
-        v.mirror_market(series, epoch, (&[(55.0, 100.0)], &[(60.0, 300.0)]), (&[(40.0, 300.0)], &[(45.0, 100.0)]));
+        v.mirror_market(
+            series,
+            epoch,
+            (&[(55.0, 100.0)], &[(60.0, 300.0)]),
+            (&[(40.0, 300.0)], &[(45.0, 100.0)]),
+        );
         let cash_before = v.trader_balance();
         let fill = v.buy_taker(series, epoch, OutcomeToken::Up, 200, 61.0, 1000);
         assert_eq!(fill.shares, 200);
@@ -624,7 +703,11 @@ mod tests {
         );
         let before = v.journal_len();
         let fill = v.buy_taker(series, epoch, OutcomeToken::Up, 100, 62.5, 1000);
-        assert!(fill.filled(), "mint-route fill rejected: {:?}", fill.rejected);
+        assert!(
+            fill.filled(),
+            "mint-route fill rejected: {:?}",
+            fill.rejected
+        );
         assert_eq!(fill.shares, 100);
         // the fill came through the MINT route (or own-book transfer — but
         // the UP ask at 95¢ can't fill a 62.5¢ limit, so it must be a mint)

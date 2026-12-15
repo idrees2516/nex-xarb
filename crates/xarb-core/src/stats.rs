@@ -11,7 +11,10 @@ pub struct FvRing {
 
 impl FvRing {
     pub fn new(keep_ms: u64) -> Self {
-        FvRing { pts: VecDeque::with_capacity(512), keep_ms }
+        FvRing {
+            pts: VecDeque::with_capacity(512),
+            keep_ms,
+        }
     }
 
     /// Throttled push (min 50ms between samples), evicting stale points.
@@ -65,7 +68,10 @@ pub struct Ring {
 
 impl Ring {
     pub fn new(cap: usize) -> Self {
-        Ring { v: VecDeque::with_capacity(cap), cap }
+        Ring {
+            v: VecDeque::with_capacity(cap),
+            cap,
+        }
     }
 
     pub fn push(&mut self, x: f64) {

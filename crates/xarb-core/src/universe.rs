@@ -253,7 +253,10 @@ mod tests {
 
     #[test]
     fn slug_format() {
-        assert_eq!(slug_for("eth-updown-5m", 1_700_000_000), "eth-updown-5m-1700000000");
+        assert_eq!(
+            slug_for("eth-updown-5m", 1_700_000_000),
+            "eth-updown-5m-1700000000"
+        );
     }
 
     #[test]

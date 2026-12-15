@@ -142,7 +142,10 @@ impl Settings {
         // validate the universe map: known ids, booleans only
         let mut clean = BTreeMap::new();
         for s in UNIVERSE.iter() {
-            clean.insert(s.id.to_string(), self.markets.get(s.id).copied().unwrap_or(true));
+            clean.insert(
+                s.id.to_string(),
+                self.markets.get(s.id).copied().unwrap_or(true),
+            );
         }
         self.markets = clean;
         if !UNIVERSE.iter().any(|s| s.id == self.focus_market) {
@@ -161,31 +164,123 @@ impl Settings {
         let num = || v.parse::<f64>().ok().filter(|x| x.is_finite());
         let b = || v.parse::<bool>().ok();
         match k {
-            "autoTrade" => { if let Some(x) = b() { self.auto_trade = x; } }
-            "stakeUsd" => { if let Some(x) = num() { self.stake_usd = x; } }
-            "jumpThreshC" => { if let Some(x) = num() { self.jump_thresh_c = x; } }
-            "fvFloorC" => { if let Some(x) = num() { self.fv_floor_c = x; } }
-            "edgeThreshC" => { if let Some(x) = num() { self.edge_thresh_c = x; } }
-            "minSecsLeft" => { if let Some(x) = num() { self.min_secs_left = x; } }
-            "maxTradesPerWindow" => { if let Some(x) = num() { self.max_trades_per_window = x as u32; } }
+            "autoTrade" => {
+                if let Some(x) = b() {
+                    self.auto_trade = x;
+                }
+            }
+            "stakeUsd" => {
+                if let Some(x) = num() {
+                    self.stake_usd = x;
+                }
+            }
+            "jumpThreshC" => {
+                if let Some(x) = num() {
+                    self.jump_thresh_c = x;
+                }
+            }
+            "fvFloorC" => {
+                if let Some(x) = num() {
+                    self.fv_floor_c = x;
+                }
+            }
+            "edgeThreshC" => {
+                if let Some(x) = num() {
+                    self.edge_thresh_c = x;
+                }
+            }
+            "minSecsLeft" => {
+                if let Some(x) = num() {
+                    self.min_secs_left = x;
+                }
+            }
+            "maxTradesPerWindow" => {
+                if let Some(x) = num() {
+                    self.max_trades_per_window = x as u32;
+                }
+            }
             "model" => self.model = FvModelSel::from_str(v),
-            "takerFeeBps" => { if let Some(x) = num() { self.taker_fee_bps = x; } }
-            "maxBookAgeMs" => { if let Some(x) = num() { self.max_book_age_ms = x as u64; } }
+            "takerFeeBps" => {
+                if let Some(x) = num() {
+                    self.taker_fee_bps = x;
+                }
+            }
+            "maxBookAgeMs" => {
+                if let Some(x) = num() {
+                    self.max_book_age_ms = x as u64;
+                }
+            }
             "focusMarket" => self.focus_market = v.to_string(),
-            "sideDown" => { if let Some(x) = b() { self.side_down = x; } }
-            "sigmaAuto" => { if let Some(x) = b() { self.sigma_auto = x; } }
-            "sigmaWImp" => { if let Some(x) = num() { self.sigma_w_imp = x; } }
-            "sigmaZGate" => { if let Some(x) = num() { self.sigma_z_gate = x; } }
-            "sigmaFloorK" => { if let Some(x) = num() { self.sigma_floor_k = x; } }
-            "sigmaAbsFloor" => { if let Some(x) = num() { self.sigma_abs_floor = x; } }
-            "hedgeOn" => { if let Some(x) = b() { self.hedge_on = x; } }
-            "hedgeRatio" => { if let Some(x) = num() { self.hedge_ratio = x; } }
-            "hedgeFeeBps" => { if let Some(x) = num() { self.hedge_fee_bps = x; } }
-            "hedgeMinBandUsd" => { if let Some(x) = num() { self.hedge_min_band_usd = x; } }
-            "hedgeWinddownS" => { if let Some(x) = num() { self.hedge_winddown_s = x; } }
-            "minNetEdgeC" => { if let Some(x) = num() { self.min_net_edge_c = x; } }
-            "exitBandC" => { if let Some(x) = num() { self.exit_band_c = x; } }
-            "minCaptureC" => { if let Some(x) = num() { self.min_capture_c = x; } }
+            "sideDown" => {
+                if let Some(x) = b() {
+                    self.side_down = x;
+                }
+            }
+            "sigmaAuto" => {
+                if let Some(x) = b() {
+                    self.sigma_auto = x;
+                }
+            }
+            "sigmaWImp" => {
+                if let Some(x) = num() {
+                    self.sigma_w_imp = x;
+                }
+            }
+            "sigmaZGate" => {
+                if let Some(x) = num() {
+                    self.sigma_z_gate = x;
+                }
+            }
+            "sigmaFloorK" => {
+                if let Some(x) = num() {
+                    self.sigma_floor_k = x;
+                }
+            }
+            "sigmaAbsFloor" => {
+                if let Some(x) = num() {
+                    self.sigma_abs_floor = x;
+                }
+            }
+            "hedgeOn" => {
+                if let Some(x) = b() {
+                    self.hedge_on = x;
+                }
+            }
+            "hedgeRatio" => {
+                if let Some(x) = num() {
+                    self.hedge_ratio = x;
+                }
+            }
+            "hedgeFeeBps" => {
+                if let Some(x) = num() {
+                    self.hedge_fee_bps = x;
+                }
+            }
+            "hedgeMinBandUsd" => {
+                if let Some(x) = num() {
+                    self.hedge_min_band_usd = x;
+                }
+            }
+            "hedgeWinddownS" => {
+                if let Some(x) = num() {
+                    self.hedge_winddown_s = x;
+                }
+            }
+            "minNetEdgeC" => {
+                if let Some(x) = num() {
+                    self.min_net_edge_c = x;
+                }
+            }
+            "exitBandC" => {
+                if let Some(x) = num() {
+                    self.exit_band_c = x;
+                }
+            }
+            "minCaptureC" => {
+                if let Some(x) = num() {
+                    self.min_capture_c = x;
+                }
+            }
             _ => {}
         }
         self.clamp_all();

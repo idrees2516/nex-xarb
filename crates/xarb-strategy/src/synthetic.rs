@@ -15,7 +15,7 @@ use std::collections::HashMap;
 
 use xarb_core::{fv_eff, DetRng, FvModel, Level, MarketSpec, UNIVERSE};
 
-use crate::state::{BookTop, BinanceQuote};
+use crate::state::{BinanceQuote, BookTop};
 
 /// Step cadence of the synthetic world (ms).
 pub const STEP_MS: u64 = 250;
@@ -133,8 +133,22 @@ impl SyntheticFeed {
                 spec.id,
                 Mkt {
                     last_book_ms: 0,
-                    up: SyntheticBook { bid_c: 50.0, ask_c: 52.0, bid_sz: 0.0, ask_sz: 0.0, bids: vec![], asks: vec![] },
-                    down: SyntheticBook { bid_c: 48.0, ask_c: 50.0, bid_sz: 0.0, ask_sz: 0.0, bids: vec![], asks: vec![] },
+                    up: SyntheticBook {
+                        bid_c: 50.0,
+                        ask_c: 52.0,
+                        bid_sz: 0.0,
+                        ask_sz: 0.0,
+                        bids: vec![],
+                        asks: vec![],
+                    },
+                    down: SyntheticBook {
+                        bid_c: 48.0,
+                        ask_c: 50.0,
+                        bid_sz: 0.0,
+                        ask_sz: 0.0,
+                        bids: vec![],
+                        asks: vec![],
+                    },
                     fee_bps: 1000,
                 },
             );
@@ -174,7 +188,9 @@ impl SyntheticFeed {
     }
 
     fn price_at(&self, sym: &str, t_ms: u64) -> f64 {
-        let Some(s) = self.syms.get(sym) else { return 0.0 };
+        let Some(s) = self.syms.get(sym) else {
+            return 0.0;
+        };
         // newest history sample ≤ t
         let mut px = s.hist.first().map(|h| h.1).unwrap_or(s.price);
         for &(t, p) in &s.hist {
@@ -268,20 +284,39 @@ impl SyntheticFeed {
                 let asz = self.rng.range(300.0, 1_500.0);
                 bid_sz += bsz;
                 ask_sz += asz;
-                bids.push(Level { p: ((bid_c - l as f64).clamp(1.0, 99.0)) / 100.0, s: bsz });
-                asks.push(Level { p: ((ask_c + l as f64).clamp(1.0, 99.0)) / 100.0, s: asz });
+                bids.push(Level {
+                    p: ((bid_c - l as f64).clamp(1.0, 99.0)) / 100.0,
+                    s: bsz,
+                });
+                asks.push(Level {
+                    p: ((ask_c + l as f64).clamp(1.0, 99.0)) / 100.0,
+                    s: asz,
+                });
             }
             let bid_c = bids[0].p * 100.0;
             let ask_c = asks[0].p * 100.0;
-            let up = SyntheticBook { bid_c: bids[0].p * 100.0, ask_c: asks[0].p * 100.0, bid_sz, ask_sz, bids, asks };
+            let up = SyntheticBook {
+                bid_c: bids[0].p * 100.0,
+                ask_c: asks[0].p * 100.0,
+                bid_sz,
+                ask_sz,
+                bids,
+                asks,
+            };
             // DOWN = the complement (arbitraged pair)
             let dn_bid_c = 100.0 - up.ask_c;
             let dn_ask_c = 100.0 - up.bid_c;
             let mut dn_bids = Vec::with_capacity(LEVELS);
             let mut dn_asks = Vec::with_capacity(LEVELS);
             for l in 0..LEVELS {
-                dn_bids.push(Level { p: ((dn_bid_c - l as f64).clamp(1.0, 99.0)) / 100.0, s: up.asks[l].s });
-                dn_asks.push(Level { p: ((dn_ask_c + l as f64).clamp(1.0, 99.0)) / 100.0, s: up.bids[l].s });
+                dn_bids.push(Level {
+                    p: ((dn_bid_c - l as f64).clamp(1.0, 99.0)) / 100.0,
+                    s: up.asks[l].s,
+                });
+                dn_asks.push(Level {
+                    p: ((dn_ask_c + l as f64).clamp(1.0, 99.0)) / 100.0,
+                    s: up.bids[l].s,
+                });
             }
             let down = SyntheticBook {
                 bid_c: dn_bids[0].p * 100.0,
@@ -347,7 +382,12 @@ mod tests {
             let ev = f.step();
             for (id, up, _dn, _fee) in &ev.pm {
                 if *id == "eth-5m" {
-                    let q = ev.binance.iter().find(|(s, _)| *s == "ETHUSDT").map(|(_, q)| q).copied();
+                    let q = ev
+                        .binance
+                        .iter()
+                        .find(|(s, _)| *s == "ETHUSDT")
+                        .map(|(_, q)| q)
+                        .copied();
                     if let Some(q) = q {
                         let strike = f.strikes.get("eth-5m").copied().unwrap_or(0.0);
                         let tau = 250.0;
@@ -359,6 +399,9 @@ mod tests {
                 }
             }
         }
-        assert!(max_gap > 5.0, "the sprint must open a real edge, got {max_gap}");
+        assert!(
+            max_gap > 5.0,
+            "the sprint must open a real edge, got {max_gap}"
+        );
     }
 }

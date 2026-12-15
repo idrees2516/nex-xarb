@@ -192,12 +192,7 @@ async fn run_feed(out: Arc<PmOut>, mut token_rx: watch::Receiver<Option<(String,
             down_token.chars().rev().take(6).collect::<String>()
         ));
 
-        let outcome = socket_phase(
-            &out,
-            (up_token, down_token),
-            &mut token_rx,
-        )
-        .await;
+        let outcome = socket_phase(&out, (up_token, down_token), &mut token_rx).await;
 
         if let Outcome::Died = outcome {
             out.status.store(STATUS_DOWN, Ordering::Relaxed);
@@ -393,14 +388,22 @@ fn publish(out: &Arc<PmOut>, books: &Books, now: u64) {
     let dn_flags = if dn_best.is_some() { QF_VALID } else { 0 } | if live { QF_ALIVE } else { 0 };
 
     let up_cell = QuoteCell::pack(
-        up_best.map(|l| (l.p * 100.0).round() as u16).unwrap_or(0xFFFF),
-        up_bid.map(|l| (l.p * 100.0).round() as u16).unwrap_or(0xFFFF),
+        up_best
+            .map(|l| (l.p * 100.0).round() as u16)
+            .unwrap_or(0xFFFF),
+        up_bid
+            .map(|l| (l.p * 100.0).round() as u16)
+            .unwrap_or(0xFFFF),
         (books.up_last_ms & 0xFFFF) as u16,
         up_flags,
     );
     let dn_cell = QuoteCell::pack(
-        dn_best.map(|l| (l.p * 100.0).round() as u16).unwrap_or(0xFFFF),
-        dn_bid.map(|l| (l.p * 100.0).round() as u16).unwrap_or(0xFFFF),
+        dn_best
+            .map(|l| (l.p * 100.0).round() as u16)
+            .unwrap_or(0xFFFF),
+        dn_bid
+            .map(|l| (l.p * 100.0).round() as u16)
+            .unwrap_or(0xFFFF),
         (books.down_last_ms & 0xFFFF) as u16,
         dn_flags,
     );
@@ -444,10 +447,7 @@ fn which_side(v: Option<&serde_json::Value>, tokens: &(String, String)) -> Optio
 
 /// REST fallback: poll /book for both tokens while the socket is unhealthy.
 /// Same single-threaded runtime → single producer contract preserved.
-async fn run_rest_fallback(
-    out: Arc<PmOut>,
-    token_rx: watch::Receiver<Option<(String, String)>>,
-) {
+async fn run_rest_fallback(out: Arc<PmOut>, token_rx: watch::Receiver<Option<(String, String)>>) {
     let http = match reqwest::Client::builder()
         .timeout(Duration::from_millis(3000))
         .build()
@@ -490,7 +490,10 @@ async fn run_rest_fallback(
     }
 }
 
-async fn fetch_book(http: &reqwest::Client, token: &str) -> Result<(Vec<(f64, f64)>, Vec<(f64, f64)>)> {
+async fn fetch_book(
+    http: &reqwest::Client,
+    token: &str,
+) -> Result<(Vec<(f64, f64)>, Vec<(f64, f64)>)> {
     let resp = http.get(format!("{CLOB_BOOK}{token}")).send().await?;
     let j: serde_json::Value = resp.json().await?;
     let parse = |key: &str| -> Vec<(f64, f64)> {
@@ -521,8 +524,14 @@ mod tests {
     #[test]
     fn routes_events_by_asset() {
         let tokens = ("111".to_string(), "222".to_string());
-        assert_eq!(which_side(Some(&serde_json::json!("111")), &tokens), Some(true));
-        assert_eq!(which_side(Some(&serde_json::json!("222")), &tokens), Some(false));
+        assert_eq!(
+            which_side(Some(&serde_json::json!("111")), &tokens),
+            Some(true)
+        );
+        assert_eq!(
+            which_side(Some(&serde_json::json!("222")), &tokens),
+            Some(false)
+        );
         assert_eq!(which_side(Some(&serde_json::json!("333")), &tokens), None);
         assert_eq!(which_side(None, &tokens), None);
     }

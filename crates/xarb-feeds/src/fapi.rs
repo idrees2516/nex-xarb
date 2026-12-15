@@ -58,7 +58,12 @@ impl BinanceFapi {
             .timeout(Duration::from_secs(5))
             .build()
             .ok()?;
-        Some(BinanceFapi { http, api_key: key, secret, base })
+        Some(BinanceFapi {
+            http,
+            api_key: key,
+            secret,
+            base,
+        })
     }
 
     /// HMAC-SHA256 hex signature of the canonical query string.
@@ -109,7 +114,9 @@ impl BinanceFapi {
         if !status.is_success() {
             let code = body["code"].as_i64().unwrap_or(0);
             let msg = body["msg"].as_str().unwrap_or("unknown").to_string();
-            return Err(anyhow!("fapi order rejected ({status}, code {code}): {msg}"));
+            return Err(anyhow!(
+                "fapi order rejected ({status}, code {code}): {msg}"
+            ));
         }
         let avg = body["avgPrice"]
             .as_str()
@@ -124,7 +131,10 @@ impl BinanceFapi {
         if avg <= 0.0 && eq > 0.0 {
             // market orders can ack before avgPrice is populated — pull the
             // execution report once
-            if let Some(p) = self.avg_price(body["orderId"].as_u64().unwrap_or(0), symbol).await {
+            if let Some(p) = self
+                .avg_price(body["orderId"].as_u64().unwrap_or(0), symbol)
+                .await
+            {
                 return Ok(FapiFill {
                     order_id: body["orderId"].as_u64().unwrap_or(0),
                     avg_px: p,

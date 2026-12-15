@@ -71,7 +71,13 @@ pub struct VenueFill {
 impl VenueFill {
     /// A clean rejection (nothing traded).
     pub fn rejected(reason: impl Into<String>) -> Self {
-        VenueFill { shares: 0, avg_price_c: 0.0, cost_micro: 0, fee_micro: 0, rejected: Some(reason.into()) }
+        VenueFill {
+            shares: 0,
+            avg_price_c: 0.0,
+            cost_micro: 0,
+            fee_micro: 0,
+            rejected: Some(reason.into()),
+        }
     }
 
     /// Did anything trade?

@@ -71,7 +71,12 @@ pub fn fv_eff(s: f64, k: f64, t_sec: f64, sigma_eff_pts: f64, model: FvModel) ->
         FvModel::NormalCdf => norm_pdf(z) * 100.0 / sd,
         FvModel::Linear => (0.19 * (120.0 / t_sec.max(1.0)).sqrt()).clamp(0.1, 1.4),
     };
-    FvOut { value, z, sd, slope }
+    FvOut {
+        value,
+        z,
+        sd,
+        slope,
+    }
 }
 
 /// Digital-option delta per UP share: BTC to short per $1 of BTC move
@@ -89,7 +94,9 @@ pub fn digital_delta_per_share(s: f64, k: f64, t_sec: f64, sigma_eff_pts: f64) -
 /// low-priced assets (DOGE at $0.42 — 5 points is 12x the price).
 #[inline]
 pub fn sd_of(s: f64, t_sec: f64, sigma_eff_pts: f64) -> f64 {
-    (sigma_eff_pts * t_sec.max(1.0).sqrt()).max(s.abs() * 1e-4).max(1e-12)
+    (sigma_eff_pts * t_sec.max(1.0).sqrt())
+        .max(s.abs() * 1e-4)
+        .max(1e-12)
 }
 
 /// Digital-option position gamma magnitude per share (hedge-qty curvature,
@@ -116,10 +123,7 @@ pub fn norm_cdf(z: f64) -> f64 {
     let d = 0.398_942_280_401_432_7 * (-z * z / 2.0).exp();
     let p = d
         * t
-        * (0.319_381_53
-            - 0.356_563_782 * t
-            + 1.781_477_937 * t * t
-            - 1.821_255_978 * t * t * t
+        * (0.319_381_53 - 0.356_563_782 * t + 1.781_477_937 * t * t - 1.821_255_978 * t * t * t
             + 1.330_274_429 * t * t * t * t);
     if z > 0.0 {
         1.0 - p
@@ -169,15 +173,20 @@ mod tests {
         let expect = norm_pdf((83_330.0 - 83_200.0) / sd) / sd;
         assert!((d - expect).abs() < 1e-12);
         assert!(d > 0.0015 && d < 0.0020, "delta/share {d}"); // ≈0.00187 BTC
-        // digital gamma (|d|·φ(d)/sd²) peaks at |d| = 1 (the inflection
-        // zone), is zero at the money and decays deep OTM — the W-W band
-        // widens exactly where re-hedging costs matter most
+                                                              // digital gamma (|d|·φ(d)/sd²) peaks at |d| = 1 (the inflection
+                                                              // zone), is zero at the money and decays deep OTM — the W-W band
+                                                              // widens exactly where re-hedging costs matter most
         let g_atm = digital_gamma_per_share(83_200.0, 83_200.0, 120.0, 15.5);
         let sd120 = 15.5 * 120.0_f64.sqrt();
         let s_peak = 83_200.0 + sd120; // |d| = 1
         let g_peak = digital_gamma_per_share(s_peak, 83_200.0, 120.0, 15.5);
         let g_deep = digital_gamma_per_share(83_600.0, 83_200.0, 120.0, 15.5);
         assert!(g_peak > g_atm, "gamma peak {} vs ATM {}", g_peak, g_atm);
-        assert!(g_peak > g_deep * 3.0, "gamma peak {} vs deep {}", g_peak, g_deep);
+        assert!(
+            g_peak > g_deep * 3.0,
+            "gamma peak {} vs deep {}",
+            g_peak,
+            g_deep
+        );
     }
 }

@@ -28,8 +28,8 @@ pub mod universe;
 pub use book::Book;
 pub use coarse::{mono_ns, now_ms, start_coarse_clock};
 pub use fv::{
-    digital_delta_per_share, digital_gamma_per_share, fv, fv_eff, sd_of, sigma_eff, FvModel,
-    FvOut, SIGMA_CAP_PTS, SIGMA_FLOOR_PTS,
+    digital_delta_per_share, digital_gamma_per_share, fv, fv_eff, sd_of, sigma_eff, FvModel, FvOut,
+    SIGMA_CAP_PTS, SIGMA_FLOOR_PTS,
 };
 pub use rng::DetRng;
 pub use sigma::{norm_inv, SigmaCalib, SigmaCfg};
@@ -38,7 +38,7 @@ pub use trigger::Trig;
 pub use types::{Level, Side};
 pub use universe::{
     all_binance_syms, scale_sigma_pts, sigma_pts_to_bps, slug_for, spec_by_id, MarketSpec,
-    UNIVERSE, SIGMA_ANCHOR,
+    SIGMA_ANCHOR, UNIVERSE,
 };
 
 /// Unix time in milliseconds — coarse-clock fast path (see `coarse`).

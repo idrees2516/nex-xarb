@@ -254,7 +254,10 @@ impl SigmaCalib {
         if !self.cfg.auto {
             // legacy fixed floor: 15.5 BTC-anchored pts ≈ 2.583 × abs_floor
             // (relative — the hard-coded 15.5 assumed BTC-scale prices)
-            self.eff = self.real.max(self.cfg.abs_floor / 6.0 * 15.5).min(self.cfg.cap);
+            self.eff = self
+                .real
+                .max(self.cfg.abs_floor / 6.0 * 15.5)
+                .min(self.cfg.cap);
             return self.eff;
         }
         let w = self.cfg.w_imp.clamp(0.0, 1.0);
@@ -367,7 +370,10 @@ mod tests {
     #[test]
     fn norm_inv_symmetry_and_roundtrip() {
         for p in [0.01, 0.05, 0.25, 0.4, 0.5, 0.6, 0.75, 0.95, 0.99] {
-            assert!((norm_inv(p) + norm_inv(1.0 - p)).abs() < 1e-9, "symmetry at {p}");
+            assert!(
+                (norm_inv(p) + norm_inv(1.0 - p)).abs() < 1e-9,
+                "symmetry at {p}"
+            );
             // A&S cdf has 7.5e-8 absolute error → roundtrip within 3e-7
             assert!((norm_cdf(norm_inv(p)) - p).abs() < 3e-7, "roundtrip at {p}");
         }
@@ -380,7 +386,10 @@ mod tests {
     /// was generated with (the whole auto-calibration premise).
     #[test]
     fn implied_inversion_recovers_sigma() {
-        let mut cal = SigmaCalib::new(SigmaCfg { kappa: 1.0, ..SigmaCfg::default() });
+        let mut cal = SigmaCalib::new(SigmaCfg {
+            kappa: 1.0,
+            ..SigmaCfg::default()
+        });
         let (k, t): (f64, f64) = (83_200.0, 120.0);
         let sigma: f64 = 20.0;
         let s = 83_400.0;
@@ -389,30 +398,65 @@ mod tests {
         cal.observe_pm(Some(mid_up), None, s, k, t, 1_000, true);
         assert!((cal.imp() - sigma).abs() < 0.5, "recovered {}", cal.imp());
         // DOWN side consistency: mid_down = 100 − mid_up
-        let mut cal2 = SigmaCalib::new(SigmaCfg { kappa: 1.0, ..SigmaCfg::default() });
+        let mut cal2 = SigmaCalib::new(SigmaCfg {
+            kappa: 1.0,
+            ..SigmaCfg::default()
+        });
         cal2.observe_pm(None, Some(100.0 - mid_up), s, k, t, 1_000, true);
-        assert!((cal2.imp() - sigma).abs() < 0.5, "DOWN recovery {}", cal2.imp());
+        assert!(
+            (cal2.imp() - sigma).abs() < 0.5,
+            "DOWN recovery {}",
+            cal2.imp()
+        );
         // snap latched & effective honors it immediately
         let snapped = cal.snap().unwrap_or(0.0);
         assert!((snapped - sigma).abs() < 0.05, "snap {snapped}");
-        assert!((cal.effective(1_000) - sigma).abs() < 0.5, "eff {}", cal.effective(1_000));
+        assert!(
+            (cal.effective(1_000) - sigma).abs() < 0.5,
+            "eff {}",
+            cal.effective(1_000)
+        );
     }
 
     /// Near the money the quote cannot identify σ — the gate must reject.
     #[test]
     fn identifiability_gate_rejects_atm() {
         let mut cal = SigmaCalib::new(SigmaCfg::default());
-        let moved = cal.observe_pm(Some(50.0), Some(50.0), 83_200.0, 83_200.0, 120.0, 1_000, true);
+        let moved = cal.observe_pm(
+            Some(50.0),
+            Some(50.0),
+            83_200.0,
+            83_200.0,
+            120.0,
+            1_000,
+            true,
+        );
         assert!(!moved);
         assert_eq!(cal.rejected, 1);
         assert_eq!(cal.accepted, 0);
         assert_eq!(cal.snap(), None);
         // mid 50.5¢ with S−K = 3 pts: |z| = 0.0125 < gate → rejected
-        let moved = cal.observe_pm(Some(50.5), Some(49.5), 83_203.0, 83_200.0, 120.0, 2_000, true);
+        let moved = cal.observe_pm(
+            Some(50.5),
+            Some(49.5),
+            83_203.0,
+            83_200.0,
+            120.0,
+            2_000,
+            true,
+        );
         assert!(!moved);
         assert_eq!(cal.rejected, 2);
         // mid 64¢ (z = 0.358 ≥ 0.35) with S−K = 15 → σ ≈ 15/3.93 = 3.8
-        let moved = cal.observe_pm(Some(64.0), Some(36.0), 83_215.0, 83_200.0, 120.0, 3_000, true);
+        let moved = cal.observe_pm(
+            Some(64.0),
+            Some(36.0),
+            83_215.0,
+            83_200.0,
+            120.0,
+            3_000,
+            true,
+        );
         assert!(moved);
         assert_eq!(cal.accepted, 1);
     }
@@ -451,7 +495,15 @@ mod tests {
         for i in 0..20 {
             let (k, t, s): (f64, f64, f64) = (83_200.0, 120.0, 83_260.0);
             let d = (s - k) / (8.0 * t.sqrt());
-            cal.observe_pm(Some(norm_cdf(d) * 100.0), None, s, k, t, 1_000 + i * 300, true);
+            cal.observe_pm(
+                Some(norm_cdf(d) * 100.0),
+                None,
+                s,
+                k,
+                t,
+                1_000 + i * 300,
+                true,
+            );
         }
         assert!((cal.imp() - 8.0).abs() < 1.2, "imp {}", cal.imp());
         assert!((cal.floor() - 6.0).abs() < 0.5, "floor {}", cal.floor());
@@ -462,19 +514,34 @@ mod tests {
         for i in 0..30 {
             let (k, t, s): (f64, f64, f64) = (83_200.0, 120.0, 83_500.0);
             let d = (s - k) / (40.0 * t.sqrt());
-            cal.observe_pm(Some(norm_cdf(d) * 100.0), None, s, k, t, 10_000 + i * 300, true);
+            cal.observe_pm(
+                Some(norm_cdf(d) * 100.0),
+                None,
+                s,
+                k,
+                t,
+                10_000 + i * 300,
+                true,
+            );
         }
         assert!(cal.imp() > 20.0, "imp spiked {}", cal.imp());
         assert!(cal.floor() >= 10.0, "floor spiked {}", cal.floor());
         cal.observe_real(5.0);
         let eff = cal.effective(20_000);
-        assert!(eff >= cal.floor() - 1e-9, "eff {eff} below floor {}", cal.floor());
+        assert!(
+            eff >= cal.floor() - 1e-9,
+            "eff {eff} below floor {}",
+            cal.floor()
+        );
     }
 
     /// Legacy mode: auto off → the old fixed-floor clamp behaviour.
     #[test]
     fn legacy_mode_fixed_floor() {
-        let mut cal = SigmaCalib::new(SigmaCfg { auto: false, ..SigmaCfg::default() });
+        let mut cal = SigmaCalib::new(SigmaCfg {
+            auto: false,
+            ..SigmaCfg::default()
+        });
         cal.observe_real(7.5);
         assert_eq!(cal.effective(0), 15.5);
         cal.observe_real(40.0);
@@ -484,7 +551,10 @@ mod tests {
     /// Robust clamp: a single insane quote cannot teleport σ_imp.
     #[test]
     fn robust_clamp_bounds_single_quotes() {
-        let mut cal = SigmaCalib::new(SigmaCfg { kappa: 1.0, ..SigmaCfg::default() });
+        let mut cal = SigmaCalib::new(SigmaCfg {
+            kappa: 1.0,
+            ..SigmaCfg::default()
+        });
         cal.observe_pm(Some(90.0), None, 88_200.0, 83_200.0, 120.0, 1_000, true);
         assert!(cal.imp() <= 15.5 * 4.0 + 1e-9, "clamped imp {}", cal.imp());
     }

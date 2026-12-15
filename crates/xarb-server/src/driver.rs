@@ -15,7 +15,11 @@ use xarb_venue::SimVenue;
 use crate::{install_windows, mirror_books, snapshot_json, Cmd};
 
 /// Drain pending control commands into the engine.
-fn apply_cmds(engine: &mut Engine<SimVenue>, rx: &mut UnboundedReceiver<Cmd>, try_recv: impl Fn(&mut UnboundedReceiver<Cmd>) -> Option<Cmd>) {
+fn apply_cmds(
+    engine: &mut Engine<SimVenue>,
+    rx: &mut UnboundedReceiver<Cmd>,
+    try_recv: impl Fn(&mut UnboundedReceiver<Cmd>) -> Option<Cmd>,
+) {
     let mut cmd = try_recv(rx);
     while let Some(c) = cmd {
         match c {
@@ -37,7 +41,15 @@ pub fn run_sim(out: Arc<ArcSwap<String>>, mut rx: UnboundedReceiver<Cmd>, seed: 
     install_windows(&mut engine, |spec| feed.price(spec.binance_sym), t0);
     for spec in UNIVERSE.iter() {
         let epoch = t0 / 1_000 / spec.window_sec * spec.window_sec;
-        feed.set_window(spec, epoch, engine.quote(spec.binance_sym).map(|q| q.mid()).unwrap_or(1.0), 1000);
+        feed.set_window(
+            spec,
+            epoch,
+            engine
+                .quote(spec.binance_sym)
+                .map(|q| q.mid())
+                .unwrap_or(1.0),
+            1000,
+        );
     }
     // a scripted jolt cadence keeps the sim lively
     let mut jolt_at = t0 + 20_000;
@@ -47,7 +59,9 @@ pub fn run_sim(out: Arc<ArcSwap<String>>, mut rx: UnboundedReceiver<Cmd>, seed: 
     loop {
         let now = feed.now_ms();
         if now >= jolt_at {
-            let syms = ["ETHUSDT", "DOGEUSDT", "SOLUSDT", "XRPUSDT", "BTCUSDT", "BNBUSDT", "HYPEUSDT"];
+            let syms = [
+                "ETHUSDT", "DOGEUSDT", "SOLUSDT", "XRPUSDT", "BTCUSDT", "BNBUSDT", "HYPEUSDT",
+            ];
             let sym = syms[(jolt_i as usize) % syms.len()];
             let dir = if jolt_i % 2 == 0 { 0.0035 } else { -0.0045 };
             feed.jolt(sym, dir, 3_000);
@@ -100,9 +114,15 @@ pub fn run_live(out: Arc<ArcSwap<String>>, mut rx: UnboundedReceiver<Cmd>) {
     let t0 = xarb_core::legacy_wall_ms();
     let mut engine = Engine::new(Settings::default(), SimVenue::default());
     // symbol → latest quote (registry filled by the multi feed)
-    let mut quotes: std::collections::HashMap<String, BinanceQuote> = std::collections::HashMap::new();
+    let mut quotes: std::collections::HashMap<String, BinanceQuote> =
+        std::collections::HashMap::new();
     let (feed, mut tick_rx) = xarb_feeds::BinanceMulti::spawn();
-    feed.set_symbols(xarb_core::all_binance_syms().into_iter().map(String::from).collect());
+    feed.set_symbols(
+        xarb_core::all_binance_syms()
+            .into_iter()
+            .map(String::from)
+            .collect(),
+    );
     // the live driver boots windows lazily from the first price it sees
     let mut next_tick_100 = t0;
     let mut next_snap = 0u64;
@@ -111,22 +131,27 @@ pub fn run_live(out: Arc<ArcSwap<String>>, mut rx: UnboundedReceiver<Cmd>) {
     loop {
         // pump Binance ticks (non-blocking)
         while let Ok((sym, q)) = tick_rx.try_recv() {
-            quotes.insert(sym.clone(), BinanceQuote {
-                best_bid: q.best_bid,
-                best_ask: q.best_ask,
-                last_price: q.last_price,
-                vol_pts: q.vol_pts,
-                ticks_per_min: q.ticks_per_min,
-                lag_ms: q.lag_ms,
-            });
+            quotes.insert(
+                sym.clone(),
+                BinanceQuote {
+                    best_bid: q.best_bid,
+                    best_ask: q.best_ask,
+                    last_price: q.last_price,
+                    vol_pts: q.vol_pts,
+                    ticks_per_min: q.ticks_per_min,
+                    lag_ms: q.lag_ms,
+                },
+            );
             let now = xarb_core::legacy_wall_ms();
             engine.on_binance_tick(&sym, quotes[&sym], now);
         }
         let now = xarb_core::legacy_wall_ms();
         // install windows whose symbol has a price
-        install_windows(&mut engine, |spec| {
-            quotes.get(spec.binance_sym).map(|q| q.mid()).unwrap_or(0.0)
-        }, now);
+        install_windows(
+            &mut engine,
+            |spec| quotes.get(spec.binance_sym).map(|q| q.mid()).unwrap_or(0.0),
+            now,
+        );
         while next_tick_100 + 100 <= now {
             next_tick_100 += 100;
             engine.tick_100ms(next_tick_100);

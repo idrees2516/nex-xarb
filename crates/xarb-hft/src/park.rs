@@ -22,7 +22,12 @@ pub struct Unparker {
 /// Create a (Parker, Unparker) pair for the CURRENT thread — call the Parker
 /// side from the thread that will park.
 pub fn pair(timeout: Duration) -> (Parker, Unparker) {
-    (Parker { timeout }, Unparker { thread: thread::current() })
+    (
+        Parker { timeout },
+        Unparker {
+            thread: thread::current(),
+        },
+    )
 }
 
 impl Parker {
@@ -94,8 +99,8 @@ impl WakeSlot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Arc;
     use std::time::Instant;
 
     #[test]

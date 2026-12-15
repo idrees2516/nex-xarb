@@ -15,7 +15,14 @@ pub struct DetRng {
 impl DetRng {
     /// New generator; seed 0 is mapped to a fixed nonzero constant.
     pub fn new(seed: u64) -> Self {
-        DetRng { state: if seed == 0 { 0x9E37_79B9_7F4A_7C15 } else { seed }, spare_normal: None }
+        DetRng {
+            state: if seed == 0 {
+                0x9E37_79B9_7F4A_7C15
+            } else {
+                seed
+            },
+            spare_normal: None,
+        }
     }
 
     /// Next raw u64.

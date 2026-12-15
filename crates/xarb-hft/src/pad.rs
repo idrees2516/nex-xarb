@@ -22,7 +22,9 @@ impl<T: Copy> Copy for CachePadded<T> {}
 
 impl<T: Default> Default for CachePadded<T> {
     fn default() -> Self {
-        CachePadded { value: T::default() }
+        CachePadded {
+            value: T::default(),
+        }
     }
 }
 

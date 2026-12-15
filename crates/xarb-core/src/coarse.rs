@@ -19,7 +19,9 @@ pub struct ClockCell {
 
 /// Start the background 1ms ticker thread (idempotent, call once at boot).
 pub fn start_coarse_clock() {
-    let cell = CLOCK.get_or_init(|| ClockCell { ms: AtomicU64::new(0) });
+    let cell = CLOCK.get_or_init(|| ClockCell {
+        ms: AtomicU64::new(0),
+    });
     std::thread::Builder::new()
         .name("coarse-clock".into())
         .spawn(move || {
@@ -53,7 +55,10 @@ pub fn now_ms() -> u64 {
 /// True when the coarse clock ticker has produced at least one tick.
 #[inline]
 pub fn coarse_running() -> bool {
-    CLOCK.get().map(|c| c.ms.load(Ordering::Relaxed) != 0).unwrap_or(false)
+    CLOCK
+        .get()
+        .map(|c| c.ms.load(Ordering::Relaxed) != 0)
+        .unwrap_or(false)
 }
 
 fn wall_ms() -> u64 {

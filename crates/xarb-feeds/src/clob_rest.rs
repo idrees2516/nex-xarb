@@ -2,7 +2,8 @@
 //! marketable BUY order posting, and per-token tick-size / fee-rate lookup.
 
 use crate::eip712::{
-    addr_to_hex, build_buy_order, build_sell_order, clob_auth_signature, l2_headers, Creds, RawOrder,
+    addr_to_hex, build_buy_order, build_sell_order, clob_auth_signature, l2_headers, Creds,
+    RawOrder,
 };
 use anyhow::{anyhow, bail, Context, Result};
 use k256::ecdsa::SigningKey;
@@ -213,8 +214,15 @@ impl ClobClient {
         // resolve market constants — a fee mismatch is a hard error in live mode
         let tick = self.tick_size(token_id_dec).await?;
         let fee = self.fee_rate_bps(token_id_dec).await?;
-        let order: RawOrder = build_buy_order(token_id_dec, price_dollars, size_shares, self.address, tick, fee)
-            .map_err(|e| anyhow!("order build: {e}"))?;
+        let order: RawOrder = build_buy_order(
+            token_id_dec,
+            price_dollars,
+            size_shares,
+            self.address,
+            tick,
+            fee,
+        )
+        .map_err(|e| anyhow!("order build: {e}"))?;
         let creds = self.creds.as_ref().ok_or_else(|| anyhow!("no L2 creds"))?;
         let body = order
             .signed_body(sk, neg_risk, &creds.api_key, "FOK")
@@ -261,8 +269,15 @@ impl ClobClient {
         let sk = self.sk.as_ref().ok_or_else(|| anyhow!("paper client"))?;
         let tick = self.tick_size(token_id_dec).await?;
         let fee = self.fee_rate_bps(token_id_dec).await?;
-        let order: RawOrder = build_sell_order(token_id_dec, price_dollars, size_shares, self.address, tick, fee)
-            .map_err(|e| anyhow!("order build: {e}"))?;
+        let order: RawOrder = build_sell_order(
+            token_id_dec,
+            price_dollars,
+            size_shares,
+            self.address,
+            tick,
+            fee,
+        )
+        .map_err(|e| anyhow!("order build: {e}"))?;
         let creds = self.creds.as_ref().ok_or_else(|| anyhow!("no L2 creds"))?;
         let body = order
             .signed_body(sk, neg_risk, &creds.api_key, "FOK")
@@ -296,10 +311,7 @@ impl ClobClient {
 
     /// Sanity probe of L2 auth (GET /auth/api-keys). Returns ok flag.
     pub async fn verify_auth(&self) -> Result<bool> {
-        let creds = self
-            .creds
-            .as_ref()
-            .ok_or_else(|| anyhow!("no L2 creds"))?;
+        let creds = self.creds.as_ref().ok_or_else(|| anyhow!("no L2 creds"))?;
         let path = "/auth/api-keys";
         let ts = now_sec();
         let headers = l2_headers(creds, &self.address_hex, "GET", path, "", ts);

@@ -16,7 +16,7 @@
 //! the engine (see `xarb-strategy` and `xarb-demo`) — no network anywhere.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -186,8 +186,16 @@ impl BinanceMulti {
         }
         // drop state for symbols no longer required (keeps others warm)
         let keep: std::collections::HashSet<&String> = next.iter().collect();
-        self.inner.quotes.lock().unwrap_or_else(|e| e.into_inner()).retain(|k, _| keep.contains(k));
-        self.inner.vols.lock().unwrap_or_else(|e| e.into_inner()).retain(|k, _| keep.contains(k));
+        self.inner
+            .quotes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|k, _| keep.contains(k));
+        self.inner
+            .vols
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|k, _| keep.contains(k));
         *cur = next;
     }
 
@@ -213,7 +221,11 @@ impl BinanceMulti {
     }
 
     pub fn symbols(&self) -> Vec<String> {
-        self.inner.symbols.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.inner
+            .symbols
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Worst per-symbol tick lag (ms) — 0 when nothing has printed.
@@ -251,7 +263,11 @@ impl BinanceMulti {
         };
         // ticks-per-minute counter (10s window)
         let tpm = {
-            let mut counters = self.inner.counters.lock().unwrap_or_else(|e| e.into_inner());
+            let mut counters = self
+                .inner
+                .counters
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             let c = counters.entry(sym.to_string()).or_default();
             c.n += 1;
             if t_ms.saturating_sub(c.win_start) >= 10_000 {
@@ -278,7 +294,9 @@ impl BinanceMulti {
         loop {
             let syms = self.symbols();
             if syms.is_empty() {
-                self.inner.status.store(STATUS_CONNECTING, Ordering::Relaxed);
+                self.inner
+                    .status
+                    .store(STATUS_CONNECTING, Ordering::Relaxed);
                 tokio::time::sleep(Duration::from_millis(200)).await;
                 continue;
             }
@@ -295,7 +313,9 @@ impl BinanceMulti {
                 Ok((mut ws, _)) => {
                     retries = 0;
                     self.inner.status.store(STATUS_LIVE, Ordering::Relaxed);
-                    let _ = ws.send(Message::Text("{\"method\":\"SUBSCRIBE\"}".into())).await;
+                    let _ = ws
+                        .send(Message::Text("{\"method\":\"SUBSCRIBE\"}".into()))
+                        .await;
                     loop {
                         // symbol set changed → reconnect with the new stream set
                         if self.symbols() != syms {
@@ -339,8 +359,16 @@ impl BinanceMulti {
         let mut q = self.quote(&sym).unwrap_or_default();
         match ev {
             "bookTicker" => {
-                q.best_bid = data.get("b").and_then(|x| x.as_str()).and_then(|x| x.parse().ok()).unwrap_or(q.best_bid);
-                q.best_ask = data.get("a").and_then(|x| x.as_str()).and_then(|x| x.parse().ok()).unwrap_or(q.best_ask);
+                q.best_bid = data
+                    .get("b")
+                    .and_then(|x| x.as_str())
+                    .and_then(|x| x.parse().ok())
+                    .unwrap_or(q.best_bid);
+                q.best_ask = data
+                    .get("a")
+                    .and_then(|x| x.as_str())
+                    .and_then(|x| x.parse().ok())
+                    .unwrap_or(q.best_ask);
                 if q.best_bid > 0.0 && q.best_ask > 0.0 {
                     q.last_price = (q.best_bid + q.best_ask) * 0.5;
                 }
@@ -348,7 +376,11 @@ impl BinanceMulti {
                 self.accept(&sym, q, now);
             }
             "aggTrade" => {
-                let p: f64 = data.get("p").and_then(|x| x.as_str()).and_then(|x| x.parse().ok()).unwrap_or(0.0);
+                let p: f64 = data
+                    .get("p")
+                    .and_then(|x| x.as_str())
+                    .and_then(|x| x.parse().ok())
+                    .unwrap_or(0.0);
                 let t_ms = data.get("T").and_then(|x| x.as_u64()).unwrap_or(now);
                 if p > 0.0 {
                     q.last_price = p;
@@ -378,8 +410,16 @@ impl BinanceMulti {
             if let Ok(resp) = client.get(&url).send().await {
                 if let Ok(v) = resp.json::<serde_json::Value>().await {
                     let now = xarb_core::now_ms();
-                    let bid = v.get("bidPrice").and_then(|x| x.as_str()).and_then(|x| x.parse::<f64>().ok()).unwrap_or(0.0);
-                    let ask = v.get("askPrice").and_then(|x| x.as_str()).and_then(|x| x.parse::<f64>().ok()).unwrap_or(0.0);
+                    let bid = v
+                        .get("bidPrice")
+                        .and_then(|x| x.as_str())
+                        .and_then(|x| x.parse::<f64>().ok())
+                        .unwrap_or(0.0);
+                    let ask = v
+                        .get("askPrice")
+                        .and_then(|x| x.as_str())
+                        .and_then(|x| x.parse::<f64>().ok())
+                        .unwrap_or(0.0);
                     if bid > 0.0 && ask > 0.0 {
                         let mut q = self.quote(sym).unwrap_or_default();
                         q.best_bid = bid;
@@ -399,7 +439,6 @@ impl BinanceMulti {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -412,7 +451,10 @@ mod tests {
         assert!((v.vol_pts - 83_200.0 * 0.0009).abs() < 1e-9);
         // feed a smooth ramp of 1s samples — vol stays clamped near init
         for i in 1..200 {
-            v.push_sample(1_000 + i * 1_000, 83_200.0 * (1.0 + 0.0001 * (i % 7) as f64));
+            v.push_sample(
+                1_000 + i * 1_000,
+                83_200.0 * (1.0 + 0.0001 * (i % 7) as f64),
+            );
         }
         // after ≥30 samples the EWMA runs; clamp keeps it within [init/8, init*8]
         assert!(v.vol_pts > 0.0);
@@ -435,9 +477,16 @@ mod tests {
 
     #[test]
     fn quote_mid_fallback() {
-        let q = MultiQuote { last_price: 50.0, ..Default::default() };
+        let q = MultiQuote {
+            last_price: 50.0,
+            ..Default::default()
+        };
         assert_eq!(q.mid(), 50.0);
-        let q = MultiQuote { best_bid: 10.0, best_ask: 12.0, ..Default::default() };
+        let q = MultiQuote {
+            best_bid: 10.0,
+            best_ask: 12.0,
+            ..Default::default()
+        };
         assert_eq!(q.mid(), 11.0);
     }
 }

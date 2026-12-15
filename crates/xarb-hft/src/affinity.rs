@@ -30,7 +30,9 @@ pub fn core_count() -> usize {
             }
         }
     }
-    std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
 }
 
 /// Best-effort realtime scheduling (SCHED_FIFO, priority 10). Root or

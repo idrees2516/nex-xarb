@@ -63,7 +63,9 @@ impl<T: Copy> SpscRing<T> {
             return false;
         }
         unsafe {
-            self.buf.as_ptr().add((tail & self.mask) as usize)
+            self.buf
+                .as_ptr()
+                .add((tail & self.mask) as usize)
                 .cast::<T>()
                 .cast_mut()
                 .write(v);
@@ -81,7 +83,9 @@ impl<T: Copy> SpscRing<T> {
             return None;
         }
         let v = unsafe {
-            self.buf.as_ptr().add((head & self.mask) as usize)
+            self.buf
+                .as_ptr()
+                .add((head & self.mask) as usize)
                 .cast::<T>()
                 .read()
         };

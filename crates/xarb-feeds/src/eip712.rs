@@ -96,7 +96,12 @@ pub fn addr_to_hex(a: &[u8; 20]) -> String {
 }
 
 /// EIP-712 domain separator for `EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)`.
-pub fn domain_separator(name: &str, version: &str, chain_id: u64, verifying: &[u8; 20]) -> [u8; 32] {
+pub fn domain_separator(
+    name: &str,
+    version: &str,
+    chain_id: u64,
+    verifying: &[u8; 20],
+) -> [u8; 32] {
     let type_hash = keccak256(
         b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)",
     );
@@ -240,7 +245,12 @@ impl RawOrder {
 
     /// EIP-712 digest over the CTF Exchange domain.
     pub fn digest(&self) -> [u8; 32] {
-        let domain = domain_separator("Polymarket CTF Exchange", "1", CHAIN_ID, &addr_from_hex(CTF_EXCHANGE).unwrap());
+        let domain = domain_separator(
+            "Polymarket CTF Exchange",
+            "1",
+            CHAIN_ID,
+            &addr_from_hex(CTF_EXCHANGE).unwrap(),
+        );
         eip712_digest(&domain, &self.struct_hash())
     }
 
@@ -525,7 +535,11 @@ pub fn base64_urlsafe_encode(data: &[u8]) -> String {
     const TBL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | (b[2] as u32);
         out.push(TBL[((n >> 18) & 63) as usize] as char);
         out.push(TBL[((n >> 12) & 63) as usize] as char);
@@ -630,7 +644,7 @@ mod tests {
         assert_eq!(o.signature_type, 0);
         assert_eq!(o.fee_rate_bps, 1000); // market taker fee carried on the order
         assert!(o.salt < (1u128 << 53)); // JSON-number-safe salt
-        // price is ceiled UP to the tick grid (marketable): 0.563 → 0.57
+                                         // price is ceiled UP to the tick grid (marketable): 0.563 → 0.57
         let up = build_buy_order(tok, 0.563, 100.0, maker, 0.01, 0).unwrap();
         assert_eq!(up.maker_amount, 57_000_000);
         // finer grid: 0.5604 on a 0.001 tick → 0.561
@@ -648,9 +662,15 @@ mod tests {
         let kb = keccak256(b"payload shape test key");
         let sk = SigningKey::from_slice(&kb).unwrap();
         let maker = address_of(&sk);
-        let order =
-            build_buy_order("123456789012345678901234567890", 0.56, 100.0, maker, 0.01, 1000)
-                .unwrap();
+        let order = build_buy_order(
+            "123456789012345678901234567890",
+            0.56,
+            100.0,
+            maker,
+            0.01,
+            1000,
+        )
+        .unwrap();
         let body = order
             .signed_body(&sk, false, "uuid-api-key", "FOK")
             .unwrap();
@@ -662,14 +682,23 @@ mod tests {
         assert_eq!(o["salt"].as_u64().unwrap(), order.salt as u64); // JSON number
         assert_eq!(o["side"], "BUY"); // string in the REST payload
         assert_eq!(o["signatureType"], 0); // number in the REST payload
-        assert_eq!(o["tokenId"].as_str().unwrap(), "123456789012345678901234567890");
+        assert_eq!(
+            o["tokenId"].as_str().unwrap(),
+            "123456789012345678901234567890"
+        );
         assert_eq!(o["makerAmount"].as_str().unwrap(), "56000000"); // string
         assert_eq!(o["takerAmount"].as_str().unwrap(), "100000000");
         assert_eq!(o["feeRateBps"].as_str().unwrap(), "1000");
         let sig = o["signature"].as_str().unwrap();
         assert!(sig.starts_with("0x") && sig.len() == 132); // 65 bytes hex
-        assert_eq!(o["maker"].as_str().unwrap(), format!("0x{}", hex::encode(maker)));
-        assert_eq!(o["taker"].as_str().unwrap(), "0x0000000000000000000000000000000000000000");
+        assert_eq!(
+            o["maker"].as_str().unwrap(),
+            format!("0x{}", hex::encode(maker))
+        );
+        assert_eq!(
+            o["taker"].as_str().unwrap(),
+            "0x0000000000000000000000000000000000000000"
+        );
     }
 
     #[test]

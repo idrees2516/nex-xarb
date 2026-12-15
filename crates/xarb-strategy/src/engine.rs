@@ -21,11 +21,14 @@ use xarb_core::{
 };
 use xarb_venue::{ExecutionVenue, OutcomeToken, SettlementVenue};
 
-use crate::hedger::{apply_fill, est_hedge_cost_c, hedge_step, pm_fee_c_per_share, HedgeCfg, HedgePos};
+use crate::hedger::{
+    apply_fill, est_hedge_cost_c, hedge_step, pm_fee_c_per_share, HedgeCfg, HedgePos,
+};
 use crate::settings::Settings;
 use crate::state::{
-    BookTop, BinanceQuote, CaptureCounters, ChartPoint, HedgeEvent, MarketStatusView, SignalAction,
-    SignalLog, SideTrig, Snapshot, StatsBlock, Trade, TradeStatus, WindowInfo, SIDE_DOWN, SIDE_UP,
+    BinanceQuote, BookTop, CaptureCounters, ChartPoint, HedgeEvent, MarketStatusView, SideTrig,
+    SignalAction, SignalLog, Snapshot, StatsBlock, Trade, TradeStatus, WindowInfo, SIDE_DOWN,
+    SIDE_UP,
 };
 
 const FV_KEEP_MS: u64 = 20_000;
@@ -206,7 +209,10 @@ where
                     .trades
                     .iter()
                     .any(|t| t.market == spec.id && t.status == TradeStatus::Open);
-                let hedged = self.mkts[i].as_ref().map(|m| m.hedge.is_some()).unwrap_or(false);
+                let hedged = self.mkts[i]
+                    .as_ref()
+                    .map(|m| m.hedge.is_some())
+                    .unwrap_or(false);
                 if !open && !hedged {
                     to_remove.push(i);
                 }
@@ -374,7 +380,15 @@ where
         let s = &self.settings;
         let q = self.quotes.get(m.spec.binance_sym).copied();
         let price = q
-            .map(|q| if q.best_ask > 0.0 { q.best_ask } else if q.last_price > 0.0 { q.last_price } else { m.price_ref })
+            .map(|q| {
+                if q.best_ask > 0.0 {
+                    q.best_ask
+                } else if q.last_price > 0.0 {
+                    q.last_price
+                } else {
+                    m.price_ref
+                }
+            })
             .filter(|p| *p > 0.0)
             .unwrap_or(if m.price_ref > 0.0 { m.price_ref } else { 1.0 });
         HedgeCfg {
@@ -408,7 +422,9 @@ where
         if t_sec <= 0.0 {
             return;
         }
-        let Some(q) = self.quotes.get(spec.binance_sym).copied() else { return };
+        let Some(q) = self.quotes.get(spec.binance_sym).copied() else {
+            return;
+        };
         let price = q.mid();
         if price <= 0.0 {
             return;
@@ -417,7 +433,11 @@ where
         {
             let (first, needs_resync, accepted0) = {
                 let Some(m) = self.mkt(id) else { return };
-                (m.price_ref <= 0.0, (price / m.price_ref - 1.0).abs() > 0.1, m.cal.accepted)
+                (
+                    m.price_ref <= 0.0,
+                    (price / m.price_ref - 1.0).abs() > 0.1,
+                    m.cal.accepted,
+                )
             };
             if first || needs_resync {
                 if let Some(m) = self.mkt_mut(id) {
@@ -426,7 +446,8 @@ where
                 self.sync_sigma_cfg(id);
                 if first && accepted0 == 0 {
                     if let Some(m) = self.mkt_mut(id) {
-                        m.cal.set_imp_for_test(scale_sigma_pts(SIGMA_LEGACY_PTS, price));
+                        m.cal
+                            .set_imp_for_test(scale_sigma_pts(SIGMA_LEGACY_PTS, price));
                     }
                 }
             }
@@ -440,11 +461,16 @@ where
                 let (mid_up, mid_dn, fresh) = {
                     let Some(m) = self.mkt(id) else { return };
                     let age = m.pm_up.age_ms.min(m.pm_dn.age_ms);
-                    (m.pm_up.mid(), m.pm_dn.mid(), age < self.settings.max_book_age_ms)
+                    (
+                        m.pm_up.mid(),
+                        m.pm_dn.mid(),
+                        age < self.settings.max_book_age_ms,
+                    )
                 };
                 if let Some(m) = self.mkt_mut(id) {
                     m.last_cal_ver = book_ver;
-                    m.cal.observe_pm(mid_up, mid_dn, price, strike, t_sec, now_ms, fresh);
+                    m.cal
+                        .observe_pm(mid_up, mid_dn, price, strike, t_sec, now_ms, fresh);
                 }
             }
             if let Some(m) = self.mkt_mut(id) {
@@ -453,7 +479,9 @@ where
         }
         // σ_eff in force
         let sigma_eff_now = if self.settings.sigma_auto {
-            self.mkt_mut(id).map(|m| m.cal.effective(now_ms)).unwrap_or(0.0)
+            self.mkt_mut(id)
+                .map(|m| m.cal.effective(now_ms))
+                .unwrap_or(0.0)
         } else {
             let legacy = scale_sigma_pts(SIGMA_LEGACY_PTS, price);
             let cap = scale_sigma_pts(SIGMA_CAP_PTS, price);
@@ -464,13 +492,23 @@ where
         }
 
         // fair value (UP; DOWN is the mirror)
-        let fv = fv_eff(price, strike, t_sec, sigma_eff_now, self.settings.model.into()).value;
+        let fv = fv_eff(
+            price,
+            strike,
+            t_sec,
+            sigma_eff_now,
+            self.settings.model.into(),
+        )
+        .value;
         if let Some(m) = self.mkt_mut(id) {
             m.last_fv = fv;
             m.fv_ring.push(now_ms, fv);
         }
         let fv_dn = 100.0 - fv;
-        let jump = self.mkt(id).map(|m| m.fv_ring.jump5s(now_ms)).unwrap_or(0.0);
+        let jump = self
+            .mkt(id)
+            .map(|m| m.fv_ring.jump5s(now_ms))
+            .unwrap_or(0.0);
         let jump_dn = -jump;
 
         // net-edge decomposition — per side
@@ -509,7 +547,13 @@ where
             _ => None,
         };
         if let Some(m) = self.mkt_mut(id) {
-            m.last_net = NetState { fee_c, hedge_cost_c, net_c, dn_fee_c: fee_dn_c, dn_net_c: net_dn_c };
+            m.last_net = NetState {
+                fee_c,
+                hedge_cost_c,
+                net_c,
+                dn_fee_c: fee_dn_c,
+                dn_net_c: net_dn_c,
+            };
         }
 
         // ── trigger sets — UP and DOWN evaluated on EVERY tick ──────────
@@ -517,21 +561,35 @@ where
             let t = SideTrig {
                 jump: jump >= self.settings.jump_thresh_c,
                 above60: fv > self.settings.fv_floor_c,
-                gap: gap_c.map(|g| fresh_up && g >= self.settings.edge_thresh_c).unwrap_or(false),
+                gap: gap_c
+                    .map(|g| fresh_up && g >= self.settings.edge_thresh_c)
+                    .unwrap_or(false),
                 all: false,
-                net: net_c.map(|n| n >= self.settings.min_net_edge_c).unwrap_or(false),
+                net: net_c
+                    .map(|n| n >= self.settings.min_net_edge_c)
+                    .unwrap_or(false),
             };
-            SideTrig { all: t.jump && t.above60 && t.gap, ..t }
+            SideTrig {
+                all: t.jump && t.above60 && t.gap,
+                ..t
+            }
         };
         let dn_trig = {
             let t = SideTrig {
                 jump: jump_dn >= self.settings.jump_thresh_c,
                 above60: fv_dn > self.settings.fv_floor_c,
-                gap: gap_dn_c.map(|g| fresh_dn && g >= self.settings.edge_thresh_c).unwrap_or(false),
+                gap: gap_dn_c
+                    .map(|g| fresh_dn && g >= self.settings.edge_thresh_c)
+                    .unwrap_or(false),
                 all: false,
-                net: net_dn_c.map(|n| n >= self.settings.min_net_edge_c).unwrap_or(false),
+                net: net_dn_c
+                    .map(|n| n >= self.settings.min_net_edge_c)
+                    .unwrap_or(false),
             };
-            SideTrig { all: t.jump && t.above60 && t.gap, ..t }
+            SideTrig {
+                all: t.jump && t.above60 && t.gap,
+                ..t
+            }
         };
 
         // ── capture accounting (zero-miss proof) ────────────────────────
@@ -546,24 +604,71 @@ where
 
         // ── fire (UP always; DOWN when side capture is on) ──────────────
         if trig.all {
-            self.try_fire(id, SIDE_UP, fv, jump, ask_c.unwrap_or(0.0), gap_c.unwrap_or(0.0), t_sec,
-                ask_sz, net_c, fee_c, hedge_cost_c, now_ms);
+            self.try_fire(
+                id,
+                SIDE_UP,
+                fv,
+                jump,
+                ask_c.unwrap_or(0.0),
+                gap_c.unwrap_or(0.0),
+                t_sec,
+                ask_sz,
+                net_c,
+                fee_c,
+                hedge_cost_c,
+                now_ms,
+            );
         } else {
-            self.log_watch_or_skip(id, SIDE_UP, fv, jump, gap_c, trig.jump, trig.above60, t_sec, now_ms);
+            self.log_watch_or_skip(
+                id,
+                SIDE_UP,
+                fv,
+                jump,
+                gap_c,
+                trig.jump,
+                trig.above60,
+                t_sec,
+                now_ms,
+            );
         }
         if dn_trig.all && self.settings.side_down {
-            self.try_fire(id, SIDE_DOWN, fv_dn, jump_dn, ask_dn_c.unwrap_or(0.0),
-                gap_dn_c.unwrap_or(0.0), t_sec, ask_dn_sz, net_dn_c, fee_dn_c, hedge_cost_c, now_ms);
+            self.try_fire(
+                id,
+                SIDE_DOWN,
+                fv_dn,
+                jump_dn,
+                ask_dn_c.unwrap_or(0.0),
+                gap_dn_c.unwrap_or(0.0),
+                t_sec,
+                ask_dn_sz,
+                net_dn_c,
+                fee_dn_c,
+                hedge_cost_c,
+                now_ms,
+            );
         } else if self.settings.side_down {
-            self.log_watch_or_skip(id, SIDE_DOWN, fv_dn, jump_dn, gap_dn_c, dn_trig.jump,
-                dn_trig.above60, t_sec, now_ms);
+            self.log_watch_or_skip(
+                id,
+                SIDE_DOWN,
+                fv_dn,
+                jump_dn,
+                gap_dn_c,
+                dn_trig.jump,
+                dn_trig.above60,
+                t_sec,
+                now_ms,
+            );
         }
     }
 
     fn track_capture(&mut self, id: &str, all: bool, gap_c: Option<f64>, up_side: bool) {
         let (new_opp, new_miss, edge_add) = {
             let Some(m) = self.mkt_mut(id) else { return };
-            let was_armed = if up_side { m.armed_prev } else { m.dn_armed_prev };
+            let was_armed = if up_side {
+                m.armed_prev
+            } else {
+                m.dn_armed_prev
+            };
             if all && !was_armed {
                 if up_side {
                     m.armed_prev = true;
@@ -577,7 +682,11 @@ where
                 m.capture.edge_seen_c += edge;
                 (1u64, 0u64, edge)
             } else if !all && was_armed {
-                let fired = if up_side { m.episode_fired } else { m.dn_episode_fired };
+                let fired = if up_side {
+                    m.episode_fired
+                } else {
+                    m.dn_episode_fired
+                };
                 if up_side {
                     m.armed_prev = false;
                 } else {
@@ -619,14 +728,38 @@ where
         let (spec, start_epoch, end_epoch, strike, tokens_loaded) = {
             let Some(m) = self.mkt(id) else { return };
             let Some(w) = &m.win else { return };
-            (m.spec, w.start_epoch, w.end_epoch, w.strike.unwrap_or(0.0), w.tokens_loaded)
+            (
+                m.spec,
+                w.start_epoch,
+                w.end_epoch,
+                w.strike.unwrap_or(0.0),
+                w.tokens_loaded,
+            )
         };
         if !s.auto_trade {
-            self.log_skip(id, side, "auto-trade off", fv, jump, Some(gap_c), t_sec, now_ms);
+            self.log_skip(
+                id,
+                side,
+                "auto-trade off",
+                fv,
+                jump,
+                Some(gap_c),
+                t_sec,
+                now_ms,
+            );
             return;
         }
         if t_sec < s.min_secs_left {
-            self.log_skip(id, side, "too close to close", fv, jump, Some(gap_c), t_sec, now_ms);
+            self.log_skip(
+                id,
+                side,
+                "too close to close",
+                fv,
+                jump,
+                Some(gap_c),
+                t_sec,
+                now_ms,
+            );
             return;
         }
         let last_signal_ts = self.mkt(id).map(|m| m.last_signal_ts).unwrap_or(0);
@@ -640,34 +773,92 @@ where
             .map(|t| t.status == TradeStatus::Open)
             .collect();
         if window_trades.len() as u32 >= s.max_trades_per_window {
-            self.log_skip(id, side, "max trades for window", fv, jump, Some(gap_c), t_sec, now_ms);
+            self.log_skip(
+                id,
+                side,
+                "max trades for window",
+                fv,
+                jump,
+                Some(gap_c),
+                t_sec,
+                now_ms,
+            );
             return;
         }
         if window_trades.iter().any(|open| *open) {
-            self.log_skip(id, side, "position already open", fv, jump, Some(gap_c), t_sec, now_ms);
+            self.log_skip(
+                id,
+                side,
+                "position already open",
+                fv,
+                jump,
+                Some(gap_c),
+                t_sec,
+                now_ms,
+            );
             return;
         }
         if !tokens_loaded {
-            self.log_skip(id, side, "window book not loaded", fv, jump, Some(gap_c), t_sec, now_ms);
+            self.log_skip(
+                id,
+                side,
+                "window book not loaded",
+                fv,
+                jump,
+                Some(gap_c),
+                t_sec,
+                now_ms,
+            );
             return;
         }
         // dead-quote guard: sub-3¢ asks near expiry are stale ghost liquidity
         if ask_c < 3.0 {
-            self.log_skip(id, side, "dead quote (< 3¢)", fv, jump, Some(gap_c), t_sec, now_ms);
+            self.log_skip(
+                id,
+                side,
+                "dead quote (< 3¢)",
+                fv,
+                jump,
+                Some(gap_c),
+                t_sec,
+                now_ms,
+            );
             return;
         }
         // net-edge profitability gate
         if net_edge_c.map(|n| n < s.min_net_edge_c).unwrap_or(true) {
-            self.log_skip(id, side, "net edge below floor (fee + hedge)", fv, jump, Some(gap_c), t_sec, now_ms);
+            self.log_skip(
+                id,
+                side,
+                "net edge below floor (fee + hedge)",
+                fv,
+                jump,
+                Some(gap_c),
+                t_sec,
+                now_ms,
+            );
             return;
         }
         // walk the observed ask ladder of THIS side to size the order
         let ladder = {
             let Some(m) = self.mkt(id) else { return };
-            if side == SIDE_UP { m.pm_up.asks.clone() } else { m.pm_dn.asks.clone() }
+            if side == SIDE_UP {
+                m.pm_up.asks.clone()
+            } else {
+                m.pm_dn.asks.clone()
+            }
         };
         if ladder.is_empty() {
-            self.log_skip(id, side, "no asks on book", fv, jump, Some(gap_c), t_sec, now_ms);
+            self.log_skip(
+                id,
+                side,
+                "no asks on book",
+                fv,
+                jump,
+                Some(gap_c),
+                t_sec,
+                now_ms,
+            );
             return;
         }
         let stake = s.stake_usd;
@@ -695,16 +886,34 @@ where
             return;
         }
         // execute on the venue — the REAL matching engine (FAK at the walk limit)
-        let token = if side == SIDE_UP { OutcomeToken::Up } else { OutcomeToken::Down };
+        let token = if side == SIDE_UP {
+            OutcomeToken::Up
+        } else {
+            OutcomeToken::Down
+        };
         let limit_c = worst_p * 100.0 + 0.1; // one-tick walk slack
         let venue_fee_bps = self
             .mkt(id)
             .and_then(|m| m.pm_fee_bps)
             .unwrap_or(s.taker_fee_bps as u64);
-        let fill = self.venue.buy_taker(id, start_epoch, token, shares_u, limit_c, venue_fee_bps);
+        let fill = self
+            .venue
+            .buy_taker(id, start_epoch, token, shares_u, limit_c, venue_fee_bps);
         if !fill.filled() {
-            let reason = fill.rejected.clone().unwrap_or_else(|| "no cross at limit".into());
-            self.log_skip(id, side, &format!("venue: {reason}"), fv, jump, Some(gap_c), t_sec, now_ms);
+            let reason = fill
+                .rejected
+                .clone()
+                .unwrap_or_else(|| "no cross at limit".into());
+            self.log_skip(
+                id,
+                side,
+                &format!("venue: {reason}"),
+                fv,
+                jump,
+                Some(gap_c),
+                t_sec,
+                now_ms,
+            );
             return;
         }
         let cost_usd = fill.cost_micro as f64 / 1e6;
@@ -926,15 +1135,33 @@ where
             }
         }
         // momentum present but PM already repriced
-        if jump_ok && floor_ok && gap_c.map(|g| g < self.settings.edge_thresh_c).unwrap_or(false) {
-            self.log_skip(id, side, "momentum, but PM already repriced", fv, jump, gap_c, t_sec, now_ms);
+        if jump_ok
+            && floor_ok
+            && gap_c
+                .map(|g| g < self.settings.edge_thresh_c)
+                .unwrap_or(false)
+        {
+            self.log_skip(
+                id,
+                side,
+                "momentum, but PM already repriced",
+                fv,
+                jump,
+                gap_c,
+                t_sec,
+                now_ms,
+            );
         }
     }
 
     fn mkt_label_and_ask(&self, id: &str, side: u8) -> (String, Option<f64>) {
         match self.mkt(id) {
             Some(m) => {
-                let ask = if side == SIDE_UP { m.pm_up.ask } else { m.pm_dn.ask };
+                let ask = if side == SIDE_UP {
+                    m.pm_up.ask
+                } else {
+                    m.pm_dn.ask
+                };
                 (m.spec.label.to_string(), ask)
             }
             None => (id.to_string(), None),
@@ -949,12 +1176,18 @@ where
     fn run_hedge_policy(&mut self, id: &str, t_sec_override: Option<f64>, now_ms: u64) {
         let (spec, end_epoch, sigma) = {
             let Some(m) = self.mkt(id) else { return };
-            (m.spec, m.win.as_ref().map(|w| w.end_epoch).unwrap_or(0), m.sigma_eff_now)
+            (
+                m.spec,
+                m.win.as_ref().map(|w| w.end_epoch).unwrap_or(0),
+                m.sigma_eff_now,
+            )
         };
         if self.mkt(id).map(|m| m.hedge.is_some()).unwrap_or(false) != true {
             return;
         }
-        let Some(q) = self.quotes.get(spec.binance_sym).copied() else { return };
+        let Some(q) = self.quotes.get(spec.binance_sym).copied() else {
+            return;
+        };
         let price = q.mid();
         if price <= 0.0 {
             return;
@@ -978,13 +1211,25 @@ where
         }
     }
 
-    fn fill_hedge(&mut self, id: &str, qty: f64, reason: &str, now_ms: u64, mark: f64, fallback_px: f64) {
+    fn fill_hedge(
+        &mut self,
+        id: &str,
+        qty: f64,
+        reason: &str,
+        now_ms: u64,
+        mark: f64,
+        fallback_px: f64,
+    ) {
         let spec = match self.mkt(id) {
             Some(m) => m.spec,
             None => return,
         };
         let q = self.quotes.get(spec.binance_sym).copied();
-        let mut px = if qty < 0.0 { q.map(|q| q.best_bid).unwrap_or(0.0) } else { q.map(|q| q.best_ask).unwrap_or(0.0) };
+        let mut px = if qty < 0.0 {
+            q.map(|q| q.best_bid).unwrap_or(0.0)
+        } else {
+            q.map(|q| q.best_ask).unwrap_or(0.0)
+        };
         if px <= 0.0 {
             px = fallback_px;
         }
@@ -1051,22 +1296,41 @@ where
         let (side, last_fv, bid, pm_fee) = {
             let Some(m) = self.mkt(id) else { return };
             let t = &self.trades[trade_idx];
-            let book = if t.side == SIDE_UP { &m.pm_up } else { &m.pm_dn };
+            let book = if t.side == SIDE_UP {
+                &m.pm_up
+            } else {
+                &m.pm_dn
+            };
             (t.side, m.last_fv, book.bid, m.pm_fee_bps)
         };
         let Some(bid) = bid else { return };
         let t = &self.trades[trade_idx];
-        let fv_ref = if side == SIDE_UP { last_fv } else { 100.0 - last_fv };
+        let fv_ref = if side == SIDE_UP {
+            last_fv
+        } else {
+            100.0 - last_fv
+        };
         let captured = bid - t.price_c;
         let fee_bps = pm_fee.map(|b| b as f64).unwrap_or(s.taker_fee_bps);
         let exit_fee_c = pm_fee_c_per_share(bid / 100.0, fee_bps);
-        if bid + s.exit_band_c >= fv_ref && captured >= s.min_capture_c && captured - exit_fee_c >= 1.0 {
+        if bid + s.exit_band_c >= fv_ref
+            && captured >= s.min_capture_c
+            && captured - exit_fee_c >= 1.0
+        {
             self.execute_exit(id, trade_idx, bid, fee_bps, "reprice-exit", now_ms);
         }
     }
 
     /// Sell the binary back at the bid (on the venue) and flatten the hedge.
-    fn execute_exit(&mut self, id: &str, trade_idx: usize, bid_c: f64, fee_bps: f64, reason: &str, now_ms: u64) {
+    fn execute_exit(
+        &mut self,
+        id: &str,
+        trade_idx: usize,
+        bid_c: f64,
+        fee_bps: f64,
+        reason: &str,
+        now_ms: u64,
+    ) {
         let (spec, start_epoch, end_epoch, side, shares, cost_usd, entry_fee) = {
             let t = &self.trades[trade_idx];
             let w_start = self
@@ -1074,7 +1338,15 @@ where
                 .and_then(|m| m.win.as_ref())
                 .map(|w| w.start_epoch)
                 .unwrap_or(t.window_end.saturating_sub(300));
-            (spec_by_id(&t.market).unwrap(), w_start, t.window_end, t.side, t.shares, t.cost_usd, t.fee_usd)
+            (
+                spec_by_id(&t.market).unwrap(),
+                w_start,
+                t.window_end,
+                t.side,
+                t.shares,
+                t.cost_usd,
+                t.fee_usd,
+            )
         };
         let bid_sz = {
             let Some(m) = self.mkt(id) else { return };
@@ -1085,8 +1357,14 @@ where
         if sell_shares < 5 {
             return; // below the 5-share order minimum — hold to settlement
         }
-        let token = if side == SIDE_UP { OutcomeToken::Up } else { OutcomeToken::Down };
-        let fill = self.venue.sell_taker(id, start_epoch, token, sell_shares, bid_c, fee_bps as u64);
+        let token = if side == SIDE_UP {
+            OutcomeToken::Up
+        } else {
+            OutcomeToken::Down
+        };
+        let fill =
+            self.venue
+                .sell_taker(id, start_epoch, token, sell_shares, bid_c, fee_bps as u64);
         if !fill.filled() {
             return; // book moved — next tick retries
         }
@@ -1151,9 +1429,18 @@ where
         self.early_exits += 1;
         let fv_ref = self
             .mkt(id)
-            .map(|m| if side == SIDE_UP { m.last_fv } else { 100.0 - m.last_fv })
+            .map(|m| {
+                if side == SIDE_UP {
+                    m.last_fv
+                } else {
+                    100.0 - m.last_fv
+                }
+            })
             .unwrap_or(50.0);
-        let jump = self.mkt(id).map(|m| m.fv_ring.jump5s(now_ms)).unwrap_or(0.0);
+        let jump = self
+            .mkt(id)
+            .map(|m| m.fv_ring.jump5s(now_ms))
+            .unwrap_or(0.0);
         self.signal_seq += 1;
         self.push_signal(SignalLog {
             id: self.signal_seq,
@@ -1195,7 +1482,11 @@ where
             let id = UNIVERSE[i].id.to_string();
             let (roll, sym) = {
                 let Some(m) = self.mkt(&id) else { continue };
-                let roll = m.win.as_ref().map(|w| now_ms >= w.end_epoch * 1_000 + 200).unwrap_or(false);
+                let roll = m
+                    .win
+                    .as_ref()
+                    .map(|w| now_ms >= w.end_epoch * 1_000 + 200)
+                    .unwrap_or(false);
                 (roll, m.spec.binance_sym)
             };
             if roll {
@@ -1205,9 +1496,15 @@ where
                 continue;
             }
             // hedge policy + early-exit ticks for the market's open trades
-            let hedge_trade = self.mkt(&id).and_then(|m| m.hedge.as_ref()).map(|h| h.trade_id);
+            let hedge_trade = self
+                .mkt(&id)
+                .and_then(|m| m.hedge.as_ref())
+                .map(|h| h.trade_id);
             if let Some(ht) = hedge_trade {
-                let open = self.trades.iter().position(|t| t.id == ht && t.status == TradeStatus::Open);
+                let open = self
+                    .trades
+                    .iter()
+                    .position(|t| t.id == ht && t.status == TradeStatus::Open);
                 match open {
                     Some(idx) => {
                         self.run_hedge_policy(&id, None, now_ms);
@@ -1234,7 +1531,10 @@ where
             // chart point (250 ms cadence)
             let (strike_ok, last_push) = {
                 let Some(m) = self.mkt(&id) else { continue };
-                (m.win.as_ref().and_then(|w| w.strike).is_some(), m.last_chart_push)
+                (
+                    m.win.as_ref().and_then(|w| w.strike).is_some(),
+                    m.last_chart_push,
+                )
             };
             if strike_ok && now_ms.saturating_sub(last_push) >= CHART_PUSH_MS {
                 if let Some(q) = self.quotes.get(sym).copied() {
@@ -1252,9 +1552,18 @@ where
                             bid: q.best_bid,
                             ask: q.best_ask,
                             fv: last_fv,
-                            pm_ask: pm_ask.map(|a| a / 100.0).or(prev.map(|p| p.pm_ask)).unwrap_or(0.0),
-                            pm_bid: pm_bid.map(|b| b / 100.0).or(prev.map(|p| p.pm_bid)).unwrap_or(0.0),
-                            edge: pm_ask.map(|a| (last_fv - a) / 100.0).or(prev.map(|p| p.edge)).unwrap_or(0.0),
+                            pm_ask: pm_ask
+                                .map(|a| a / 100.0)
+                                .or(prev.map(|p| p.pm_ask))
+                                .unwrap_or(0.0),
+                            pm_bid: pm_bid
+                                .map(|b| b / 100.0)
+                                .or(prev.map(|p| p.pm_bid))
+                                .unwrap_or(0.0),
+                            edge: pm_ask
+                                .map(|a| (last_fv - a) / 100.0)
+                                .or(prev.map(|p| p.edge))
+                                .unwrap_or(0.0),
                         };
                         if let Some(m) = self.mkt_mut(&id) {
                             m.last_chart_push = now_ms;
@@ -1270,7 +1579,11 @@ where
             let anchor_at = self.mkt(&id).map(|m| m.last_price_5s_at).unwrap_or(0);
             if now_ms.saturating_sub(anchor_at) >= 1_000 {
                 if let Some(q) = self.quotes.get(sym).copied() {
-                    let px = if q.last_price > 0.0 { q.last_price } else { (q.best_bid + q.best_ask) / 2.0 };
+                    let px = if q.last_price > 0.0 {
+                        q.last_price
+                    } else {
+                        (q.best_bid + q.best_ask) / 2.0
+                    };
                     if px > 0.0 {
                         if let Some(m) = self.mkt_mut(&id) {
                             m.last_price_5s_at = now_ms;
@@ -1297,7 +1610,9 @@ where
             .trades
             .iter()
             .enumerate()
-            .filter(|(_, t)| t.market == id && t.window_end == end_epoch && t.status == TradeStatus::Open)
+            .filter(|(_, t)| {
+                t.market == id && t.window_end == end_epoch && t.status == TradeStatus::Open
+            })
             .map(|(k, _)| k)
             .collect();
         if !idxs.is_empty() {
@@ -1310,10 +1625,17 @@ where
                 .map(|&k| {
                     let t = &self.trades[k];
                     let won = if t.side == SIDE_UP { up_won } else { !up_won };
-                    if won { t.shares as f64 } else { 0.0 }
+                    if won {
+                        t.shares as f64
+                    } else {
+                        0.0
+                    }
                 })
                 .sum();
-            debug_assert!((proceeds_usd - expected).abs() < 1e-6, "venue proceeds {proceeds_usd} != payoff {expected}");
+            debug_assert!(
+                (proceeds_usd - expected).abs() < 1e-6,
+                "venue proceeds {proceeds_usd} != payoff {expected}"
+            );
         }
         for idx in idxs {
             // flatten any residual hedge; fold exact cash-flow P&L
@@ -1323,7 +1645,14 @@ where
                 .filter(|h| h.trade_id == self.trades[idx].id && !h.is_flat())
                 .map(|h| -h.qty);
             if let Some(qty) = flat_qty {
-                self.fill_hedge(id, qty, "flatten (settlement)", now_ms, final_price, final_price);
+                self.fill_hedge(
+                    id,
+                    qty,
+                    "flatten (settlement)",
+                    now_ms,
+                    final_price,
+                    final_price,
+                );
             }
             let hvals = self
                 .mkt(id)
@@ -1343,7 +1672,11 @@ where
             let t = &mut self.trades[idx];
             let won = if t.side == SIDE_UP { up_won } else { !up_won };
             let payoff = if won { t.shares as f64 } else { 0.0 };
-            t.status = if won { TradeStatus::Won } else { TradeStatus::Lost };
+            t.status = if won {
+                TradeStatus::Won
+            } else {
+                TradeStatus::Lost
+            };
             t.final_price = Some(final_price);
             let binary_pnl = payoff - t.cost_usd - t.fee_usd;
             let total = binary_pnl + hedge_pnl;
@@ -1441,9 +1774,15 @@ where
                     let seconds_left = m
                         .win
                         .as_ref()
-                        .map(|w| ((w.end_epoch * 1_000).saturating_sub(now_ms) as f64 / 1_000.0).max(0.0))
+                        .map(|w| {
+                            ((w.end_epoch * 1_000).saturating_sub(now_ms) as f64 / 1_000.0).max(0.0)
+                        })
                         .unwrap_or(0.0);
-                    let change5s = if m.last_price_5s > 0.0 && price > 0.0 { price - m.last_price_5s } else { 0.0 };
+                    let change5s = if m.last_price_5s > 0.0 && price > 0.0 {
+                        price - m.last_price_5s
+                    } else {
+                        0.0
+                    };
                     MarketStatusView {
                         spec,
                         enabled,
@@ -1485,18 +1824,27 @@ where
                             .as_ref()
                             .map(|h| if price > 0.0 { h.pnl_at(price) } else { 0.0 })
                             .unwrap_or(0.0),
-                        winddown: m.hedge.is_some() && seconds_left <= self.settings.hedge_winddown_s,
+                        winddown: m.hedge.is_some()
+                            && seconds_left <= self.settings.hedge_winddown_s,
                     }
                 }
             };
             universe.push(view);
         }
-        let open: Vec<&Trade> = self.trades.iter().filter(|t| t.status == TradeStatus::Open).collect();
+        let open: Vec<&Trade> = self
+            .trades
+            .iter()
+            .filter(|t| t.status == TradeStatus::Open)
+            .collect();
         // unrealized: binary MTM at each market's FV + live hedge marks
         let mut unreal = 0.0;
         for t in open.iter() {
             if let Some(m) = self.mkt(&t.market) {
-                let fv_ref = if t.side == SIDE_UP { m.last_fv } else { 100.0 - m.last_fv };
+                let fv_ref = if t.side == SIDE_UP {
+                    m.last_fv
+                } else {
+                    100.0 - m.last_fv
+                };
                 unreal += t.shares as f64 * fv_ref / 100.0 - t.cost_usd - t.fee_usd;
             }
         }
@@ -1538,13 +1886,25 @@ where
                 wins: self.wins,
                 losses: self.losses,
                 exits: self.early_exits,
-                win_rate: if settled > 0 { self.wins as f64 / settled as f64 * 100.0 } else { 0.0 },
-                avg_edge_c: if self.edge_n > 0 { self.edge_sum / self.edge_n as f64 } else { 0.0 },
+                win_rate: if settled > 0 {
+                    self.wins as f64 / settled as f64 * 100.0
+                } else {
+                    0.0
+                },
+                avg_edge_c: if self.edge_n > 0 {
+                    self.edge_sum / self.edge_n as f64
+                } else {
+                    0.0
+                },
                 staked_usd: self.staked_usd,
             },
             capture: self.capture,
             early_exits: self.early_exits,
-            avg_net_edge_c: if self.net_edge_n > 0 { self.net_edge_sum / self.net_edge_n as f64 } else { 0.0 },
+            avg_net_edge_c: if self.net_edge_n > 0 {
+                self.net_edge_sum / self.net_edge_n as f64
+            } else {
+                0.0
+            },
             signals: self.signals.iter().rev().take(40).cloned().collect(),
             trades: self.trades.iter().rev().take(50).cloned().collect(),
             hedge_events: self.hedge_events.iter().rev().take(50).cloned().collect(),

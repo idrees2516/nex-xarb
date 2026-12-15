@@ -17,7 +17,7 @@ use std::time::Instant;
 
 use xarb_core::{fv_eff, DetRng, FvModel, UNIVERSE};
 use xarb_hft::LogHist;
-use xarb_strategy::state::{BookTop, BinanceQuote, WindowInfo};
+use xarb_strategy::state::{BinanceQuote, BookTop, WindowInfo};
 use xarb_strategy::synthetic::SyntheticFeed;
 use xarb_strategy::{Engine, Settings};
 use xarb_venue::{ExecutionVenue, OutcomeToken, SettlementVenue, SimVenue};
@@ -54,12 +54,24 @@ fn main() {
     for spec in UNIVERSE.iter() {
         let epoch = T0_MS / 1_000 / spec.window_sec * spec.window_sec;
         let strike = feed.price(spec.binance_sym);
-        engine.venue_mut().list_series(spec.id, &xarb_core::slug_for(spec.series, epoch), "Up or Down?", epoch);
+        engine.venue_mut().list_series(
+            spec.id,
+            &xarb_core::slug_for(spec.series, epoch),
+            "Up or Down?",
+            epoch,
+        );
         engine.set_window(
             spec.id,
-            WindowInfo { start_epoch: epoch, end_epoch: epoch + spec.window_sec, slug: String::new(),
-                question: String::new(), strike: Some(strike), strike_estimated: true,
-                tokens_loaded: true, accepting: true },
+            WindowInfo {
+                start_epoch: epoch,
+                end_epoch: epoch + spec.window_sec,
+                slug: String::new(),
+                question: String::new(),
+                strike: Some(strike),
+                strike_estimated: true,
+                tokens_loaded: true,
+                accepting: true,
+            },
         );
         feed.set_window(spec, epoch, strike, 1000);
     }
@@ -94,8 +106,13 @@ fn main() {
         }
     }
     let wall = start.elapsed().as_secs_f64();
-    println!("evaluate() per Binance tick ({} markets, both sides): p50 {:?} · p99 {:?} · max {:?}",
-        UNIVERSE.len(), hist.percentile_ns(50.0), hist.percentile_ns(99.0), hist.max_ns());
+    println!(
+        "evaluate() per Binance tick ({} markets, both sides): p50 {:?} · p99 {:?} · max {:?}",
+        UNIVERSE.len(),
+        hist.percentile_ns(50.0),
+        hist.percentile_ns(99.0),
+        hist.max_ns()
+    );
     println!("  sustained multi-market evaluation: {:.1}k ticks/s ({} ticks in {:.2}s, books + mirrors included)",
         ticks as f64 / wall / 1_000.0, ticks, wall);
 
@@ -110,13 +127,26 @@ fn main() {
         // keep a resting two-sided book — refresh often enough that the
         // latency loop measures FILLS, not book-limited rejects
         if i % 10 == 0 {
-            venue.mirror_market("eth-5m", epoch,
-                (&[(48.0, 500.0), (47.0, 500.0)], &[(52.0, 500.0), (53.0, 500.0)]),
-                (&[(52.0, 500.0), (51.0, 500.0)], &[(48.0, 500.0), (49.0, 500.0)]));
+            venue.mirror_market(
+                "eth-5m",
+                epoch,
+                (
+                    &[(48.0, 500.0), (47.0, 500.0)],
+                    &[(52.0, 500.0), (53.0, 500.0)],
+                ),
+                (
+                    &[(52.0, 500.0), (51.0, 500.0)],
+                    &[(48.0, 500.0), (49.0, 500.0)],
+                ),
+            );
         }
         // round trips (buy → sell) keep both sides' inventory and cash
         // cycling — the honest steady-state of a taker churn
-        let token = if i % 2 == 0 { OutcomeToken::Up } else { OutcomeToken::Down };
+        let token = if i % 2 == 0 {
+            OutcomeToken::Up
+        } else {
+            OutcomeToken::Down
+        };
         let t0 = Instant::now();
         let fill = if i % 4 < 2 {
             venue.buy_taker("eth-5m", epoch, token, 5, 55.0, 1000)
@@ -131,22 +161,43 @@ fn main() {
         }
     }
     println!("\nvenue taker FAK round-trips (sign → verify → match → journal → ack):");
-    println!("  p50 {:?} · p99 {:?} · max {:?} · {} fills · {} no-cross (inventory-cycle edge)",
-        fill_hist.percentile_ns(50.0), fill_hist.percentile_ns(99.0), fill_hist.max_ns(), filled_total, lag);
+    println!(
+        "  p50 {:?} · p99 {:?} · max {:?} · {} fills · {} no-cross (inventory-cycle edge)",
+        fill_hist.percentile_ns(50.0),
+        fill_hist.percentile_ns(99.0),
+        fill_hist.max_ns(),
+        filled_total,
+        lag
+    );
     let per_s = 1.0 / (fill_hist.percentile_ns(50.0) as f64 / 1e9);
-    println!("  implied single-thread capacity ≈ {:.0}k orders/s (no IO, pure engine)", per_s / 1_000.0);
+    println!(
+        "  implied single-thread capacity ≈ {:.0}k orders/s (no IO, pure engine)",
+        per_s / 1_000.0
+    );
 
     // mirror latency (the live PM book → RE book path)
     let mut mirror_hist = LogHist::default();
     for _ in 0..2_000 {
         let t0 = Instant::now();
-        venue.mirror_market("eth-5m", epoch,
-            (&[(48.0, 500.0), (47.0, 500.0), (46.0, 500.0)], &[(52.0, 500.0), (53.0, 500.0), (54.0, 500.0)]),
-            (&[(52.0, 500.0), (51.0, 500.0), (50.0, 500.0)], &[(48.0, 500.0), (49.0, 500.0), (50.0, 500.0)]));
+        venue.mirror_market(
+            "eth-5m",
+            epoch,
+            (
+                &[(48.0, 500.0), (47.0, 500.0), (46.0, 500.0)],
+                &[(52.0, 500.0), (53.0, 500.0), (54.0, 500.0)],
+            ),
+            (
+                &[(52.0, 500.0), (51.0, 500.0), (50.0, 500.0)],
+                &[(48.0, 500.0), (49.0, 500.0), (50.0, 500.0)],
+            ),
+        );
         mirror_hist.record(t0.elapsed().as_nanos() as u64);
     }
-    println!("  mirror refresh (cancel-all + re-rest 12 orders): p50 {:?} · p99 {:?}",
-        mirror_hist.percentile_ns(50.0), mirror_hist.percentile_ns(99.0));
+    println!(
+        "  mirror refresh (cancel-all + re-rest 12 orders): p50 {:?} · p99 {:?}",
+        mirror_hist.percentile_ns(50.0),
+        mirror_hist.percentile_ns(99.0)
+    );
 
     // settlement (resolve + redeem)
     let mut settle_hist = LogHist::default();
@@ -154,23 +205,50 @@ fn main() {
         let s = format!("s{i}");
         let ep = T0_MS / 1_000 + i * 600;
         venue.list_series(&s, &format!("slug{i}"), "Up or Down?", ep);
-        venue.mirror_market(&s, ep, (&[(48.0, 500.0)], &[(52.0, 500.0)]), (&[(48.0, 500.0)], &[(52.0, 500.0)]));
+        venue.mirror_market(
+            &s,
+            ep,
+            (&[(48.0, 500.0)], &[(52.0, 500.0)]),
+            (&[(48.0, 500.0)], &[(52.0, 500.0)]),
+        );
         let _ = venue.buy_taker(&s, ep, OutcomeToken::Up, 10, 55.0, 1000);
         let t0 = Instant::now();
         let _ = venue.settle_series(&s, ep, true);
         settle_hist.record(t0.elapsed().as_nanos() as u64);
     }
-    println!("  settle (resolve + redeem): p50 {:?} · p99 {:?}", settle_hist.percentile_ns(50.0), settle_hist.percentile_ns(99.0));
+    println!(
+        "  settle (resolve + redeem): p50 {:?} · p99 {:?}",
+        settle_hist.percentile_ns(50.0),
+        settle_hist.percentile_ns(99.0)
+    );
 
     // ── 4. the head-to-head ──────────────────────────────────────────────
     println!("\n── vs Polymarket Nex published internal-exchange numbers ──");
-    println!("{:<38} {:>14} {:>14} {:>8}", "operation", "Nex p99", "this repo", "×");
+    println!(
+        "{:<38} {:>14} {:>14} {:>8}",
+        "operation", "Nex p99", "this repo", "×"
+    );
     let place_us = fill_hist.percentile_ns(99.0) as f64 / 1_000.0;
-    row("taker place (signed FAK, full model)", "3,760 µs", &format!("{place_us:.0} µs"), 3_760.0 / place_us.max(1.0));
+    row(
+        "taker place (signed FAK, full model)",
+        "3,760 µs",
+        &format!("{place_us:.0} µs"),
+        3_760.0 / place_us.max(1.0),
+    );
     let settle_us = settle_hist.percentile_ns(99.0) as f64 / 1_000.0;
-    row("settle (resolve + redeem)", "—", &format!("{settle_us:.0} µs"), f64::NAN);
+    row(
+        "settle (resolve + redeem)",
+        "—",
+        &format!("{settle_us:.0} µs"),
+        f64::NAN,
+    );
     let ev_us = hist.percentile_ns(99.0) as f64 / 1_000.0;
-    row("evaluate (11 markets, both sides)", "—", &format!("{ev_us:.0} µs"), f64::NAN);
+    row(
+        "evaluate (11 markets, both sides)",
+        "—",
+        &format!("{ev_us:.0} µs"),
+        f64::NAN,
+    );
     println!("\n(same measurement discipline as docs/NEX_COMPARISON.md — internal\n timings on a 2-vCPU sandbox, not end-to-end)");
     let _ = DetRng::new(1); // keep the dep tree honest for replay tooling
 }
@@ -201,7 +279,12 @@ fn row(name: &str, a: &str, b: &str, x: f64) {
 }
 
 fn mirror(engine: &mut Engine<SimVenue>, id: &str, up: &BookTop, dn: &BookTop) {
-    let epoch = engine.venue().series_history(id).last().map(|m| m.epoch).unwrap_or(0);
+    let epoch = engine
+        .venue()
+        .series_history(id)
+        .last()
+        .map(|m| m.epoch)
+        .unwrap_or(0);
     if epoch == 0 {
         return;
     }
@@ -209,7 +292,9 @@ fn mirror(engine: &mut Engine<SimVenue>, id: &str, up: &BookTop, dn: &BookTop) {
     let up_asks: Vec<(f64, f64)> = up.asks.iter().map(|l| (l.p * 100.0, l.s)).collect();
     let dn_bids: Vec<(f64, f64)> = dn.bids.iter().map(|l| (l.p * 100.0, l.s)).collect();
     let dn_asks: Vec<(f64, f64)> = dn.asks.iter().map(|l| (l.p * 100.0, l.s)).collect();
-    engine.venue_mut().mirror_market(id, epoch, (&up_bids, &up_asks), (&dn_bids, &dn_asks));
+    engine
+        .venue_mut()
+        .mirror_market(id, epoch, (&up_bids, &up_asks), (&dn_bids, &dn_asks));
 }
 
 /// Silence unused-BinanceQuote import pattern in some builds.

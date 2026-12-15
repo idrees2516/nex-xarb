@@ -18,10 +18,6 @@
 //! The same single thread also runs the REST degradation fallback, so the
 //! producer set stays exactly one thread.
 
-
-
-
-
 use futures_util::{SinkExt, StreamExt};
 use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
@@ -84,11 +80,7 @@ pub struct FeedOut {
 }
 
 impl FeedOut {
-    pub fn new(
-        ring: Arc<SpscRing<Ev>>,
-        fv_wake: Arc<WakeSlot>,
-        parse_us: Arc<LogHist>,
-    ) -> Self {
+    pub fn new(ring: Arc<SpscRing<Ev>>, fv_wake: Arc<WakeSlot>, parse_us: Arc<LogHist>) -> Self {
         FeedOut {
             ring,
             status: AtomicU8::new(STATUS_CONNECTING),
@@ -106,10 +98,7 @@ impl FeedOut {
 
 /// Spawn the feed on a dedicated std::thread with its own current-thread
 /// runtime. Optionally pinned to `core`.
-pub fn spawn_dedicated(
-    out: Arc<FeedOut>,
-    pin: Option<usize>,
-) -> std::thread::JoinHandle<()> {
+pub fn spawn_dedicated(out: Arc<FeedOut>, pin: Option<usize>) -> std::thread::JoinHandle<()> {
     std::thread::Builder::new()
         .name("binance-feed".into())
         .spawn(move || {

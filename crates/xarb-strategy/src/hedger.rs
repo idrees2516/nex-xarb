@@ -141,7 +141,13 @@ pub fn round_step(q: f64, step: f64) -> f64 {
 }
 
 /// Pure hedge policy step.
-pub fn hedge_step(pos: &HedgePos, s: f64, sigma_eff: f64, tau: f64, cfg: &HedgeCfg) -> Option<HedgeAction> {
+pub fn hedge_step(
+    pos: &HedgePos,
+    s: f64,
+    sigma_eff: f64,
+    tau: f64,
+    cfg: &HedgeCfg,
+) -> Option<HedgeAction> {
     if !cfg.on || pos.shares <= 0.0 || pos.strike <= 0.0 || s <= 0.0 || tau <= 0.0 {
         return None;
     }
@@ -150,7 +156,10 @@ pub fn hedge_step(pos: &HedgePos, s: f64, sigma_eff: f64, tau: f64, cfg: &HedgeC
         if pos.qty.abs() >= cfg.min_qty {
             let qty = round_step(-pos.qty, cfg.qty_step);
             if qty.abs() >= cfg.min_qty {
-                return Some(HedgeAction { qty, reason: "force-flatten (expiry)" });
+                return Some(HedgeAction {
+                    qty,
+                    reason: "force-flatten (expiry)",
+                });
             }
         }
         return None;
@@ -178,7 +187,10 @@ pub fn hedge_step(pos: &HedgePos, s: f64, sigma_eff: f64, tau: f64, cfg: &HedgeC
     // Whalley–Wilmott band, capped at 30% of the target
     let g = digital_gamma_per_share(s, pos.strike, tau, sigma_eff) * pos.shares;
     let ww = (cfg.fee_frac() * s * s * g).max(0.0).powf(1.0 / 3.0) * cfg.c_ww / s.max(1.0);
-    let band = cfg.min_band.max(ww).min((target.abs() * 0.30).max(cfg.min_band));
+    let band = cfg
+        .min_band
+        .max(ww)
+        .min((target.abs() * 0.30).max(cfg.min_band));
 
     let err = pos.qty - target;
     if err.abs() < band {
@@ -188,7 +200,10 @@ pub fn hedge_step(pos: &HedgePos, s: f64, sigma_eff: f64, tau: f64, cfg: &HedgeC
     if qty.abs() < cfg.min_qty {
         return None;
     }
-    Some(HedgeAction { qty, reason: "re-hedge (band breach)" })
+    Some(HedgeAction {
+        qty,
+        reason: "re-hedge (band breach)",
+    })
 }
 
 /// Predicted hedge cost in CENTS PER SHARE at entry — what the net-edge
@@ -255,7 +270,10 @@ mod tests {
     fn force_flatten_before_expiry() {
         let cfg = HedgeCfg::default();
         let p = pos_up(100.0, -0.190);
-        assert_eq!(hedge_step(&p, 83_500.0, 15.5, 2.0, &cfg).unwrap().reason, "force-flatten (expiry)");
+        assert_eq!(
+            hedge_step(&p, 83_500.0, 15.5, 2.0, &cfg).unwrap().reason,
+            "force-flatten (expiry)"
+        );
         let p = pos_up(100.0, 0.0);
         assert!(hedge_step(&p, 83_500.0, 15.5, 2.0, &cfg).is_none());
     }
