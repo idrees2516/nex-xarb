@@ -1,0 +1,23 @@
+[package]
+name = "poc-nex-bench"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The Nex comparison benchmark suite: the perp/options CLOB surface and the full Polymarket prediction-market surface (outcome tokens, CTF split/merge, complementary mint/merge matching) — ns latencies, sustained + burst throughput, WS fan-out, startup replay, head-to-head vs Nex's published numbers"
+
+[[bin]]
+name = "nex-bench"
+path = "src/main.rs"
+
+[dependencies]
+poc-core = { path = "../core" }
+poc-engine = { path = "../engine" }
+poc-nex = { path = "../nex" }
+poc-persist = { path = "../persist" }
+poc-pred = { path = "../pred" }
+poc-risk = { path = "../risk" }
+
+[lints]
+workspace = true

@@ -1,0 +1,20 @@
+[package]
+name = "xarb-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Strategy-pipeline and venue-execution benchmarks for the unified platform"
+
+[[bin]]
+name = "xarb-bench"
+path = "src/main.rs"
+
+[dependencies]
+xarb-core = { path = "../xarb-core" }
+xarb-hft = { path = "../xarb-hft" }
+xarb-venue = { path = "../xarb-venue" }
+xarb-strategy = { path = "../xarb-strategy" }
+poc-pred = { path = "../pred" }
+
+[lints]
+workspace = true

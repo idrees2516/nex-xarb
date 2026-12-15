@@ -1,0 +1,13 @@
+[package]
+name = "xarb-strategy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The multi-asset XARB universe engine: Binance->Polymarket latency arb on every up/down series, both sides, delta-hedged"
+
+[dependencies]
+xarb-core = { path = "../xarb-core" }
+xarb-venue = { path = "../xarb-venue" }
+
+[lints]
+workspace = true

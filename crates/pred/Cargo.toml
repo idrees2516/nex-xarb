@@ -1,0 +1,19 @@
+[package]
+name = "poc-pred"
+description = "Polymarket's full prediction-market model — outcome tokens, CTF complete sets, complementary cross-book matching (mint/merge), neg-risk events, signed orders, resolution and redemption — as a deterministic engine on this repo's matching core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+poc-core = { path = "../core" }
+poc-orderbook = { path = "../orderbook" }
+poc-nex = { path = "../nex" }
+
+[dev-dependencies]
+poc-orderbook = { path = "../orderbook" }
+
+[lints]
+workspace = true

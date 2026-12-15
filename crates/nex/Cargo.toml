@@ -1,0 +1,16 @@
+[package]
+name = "poc-nex"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Polymarket Nex functionality surface on the poc engine: place/cancel/cancel-orders/cancel-market-orders/atomic cancel-all, WS-style market-data fan-out, shadow mode, ns latency stats"
+
+[dependencies]
+poc-core = { path = "../core" }
+poc-engine = { path = "../engine" }
+poc-risk = { path = "../risk" }
+
+[lints]
+workspace = true

@@ -1,0 +1,21 @@
+[package]
+name = "xarb-hft"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Lock-free HFT kernel: SPSC rings, hot-word atomics, log histograms, CPU affinity, adaptive park"
+
+[dependencies]
+libc = { workspace = true }
+
+[lints.rust]
+# the lock-free kernel is the one place unsafe is allowed (Vyukov SPSC
+# ring + CPU affinity + parker) — everything else in the workspace forbids it
+unsafe_code = "allow"
+missing_docs = "allow"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"

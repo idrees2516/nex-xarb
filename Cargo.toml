@@ -1,0 +1,80 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/orderbook",
+    "crates/oracle",
+    "crates/economics",
+    "crates/margin",
+    "crates/volsurface",
+    "crates/risk",
+    "crates/rfq",
+    "crates/engine",
+    "crates/demo",
+    "crates/settlement",
+    "crates/persist",
+    "crates/api",
+    "crates/governance",
+    "crates/fix",
+    "crates/bench",
+    "crates/nex",
+    "crates/nex-bench",
+    "crates/pred",
+    # ── the XARB trading layer (multi-asset latency-arb + prediction) ──
+    "crates/xarb-core",
+    "crates/xarb-hft",
+    "crates/xarb-feeds",
+    "crates/xarb-venue",
+    "crates/xarb-strategy",
+    "crates/xarb-bench",
+    "crates/xarb-server",
+    "crates/xarb-demo",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT"
+repository = "https://github.com/idrees2516/nex-xarb"
+keywords = ["exchange", "clob", "orderbook", "prediction-market", "arbitrage"]
+categories = ["finance"]
+
+# ── shared deps of the XARB trading layer (live feeds + server only; the
+#    poc-* engine crates and the strategy core stay dependency-free) ──
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+tokio-tungstenite = { version = "0.23", features = ["rustls-tls-webpki-roots"] }
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+k256 = { version = "0.13", features = ["ecdsa"] }
+sha3 = "0.10"
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"
+rand = "0.8"
+anyhow = "1"
+arc-swap = "1"
+axum = { version = "0.7", features = ["ws"] }
+libc = "0.2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[profile.test]
+opt-level = 1

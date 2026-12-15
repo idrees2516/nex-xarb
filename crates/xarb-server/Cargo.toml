@@ -1,0 +1,26 @@
+[package]
+name = "xarb-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Unified trading + prediction platform server: snapshot/control HTTP API, dashboard, live and sim modes"
+
+[[bin]]
+name = "xarb-server"
+path = "src/main.rs"
+
+[dependencies]
+xarb-core = { path = "../xarb-core" }
+xarb-hft = { path = "../xarb-hft" }
+xarb-feeds = { path = "../xarb-feeds" }
+xarb-venue = { path = "../xarb-venue" }
+xarb-strategy = { path = "../xarb-strategy" }
+tokio = { workspace = true }
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+arc-swap = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,21 @@
+[package]
+name = "xarb-demo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Deterministic end-to-end session: multi-asset universe on the reverse-engineered NEX venue, delta-hedged, settled, conservation-proved"
+
+[[bin]]
+name = "xarb-demo"
+path = "src/main.rs"
+
+[dependencies]
+xarb-core = { path = "../xarb-core" }
+xarb-venue = { path = "../xarb-venue" }
+xarb-strategy = { path = "../xarb-strategy" }
+poc-pred = { path = "../pred" }
+poc-nex = { path = "../nex" }
+poc-core = { path = "../core" }
+
+[lints]
+workspace = true

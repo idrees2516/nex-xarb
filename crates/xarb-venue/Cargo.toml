@@ -1,0 +1,16 @@
+[package]
+name = "xarb-venue"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Execution venues for the XARB strategy: SimVenue on the reverse-engineered Polymarket NEX engine (poc-pred) and the perp hedge venue (poc-nex)"
+
+[dependencies]
+xarb-core = { path = "../xarb-core" }
+poc-pred = { path = "../pred" }
+poc-nex = { path = "../nex" }
+poc-engine = { path = "../engine" }
+poc-core = { path = "../core" }
+
+[lints]
+workspace = true

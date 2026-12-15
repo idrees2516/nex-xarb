@@ -1,0 +1,30 @@
+[package]
+name = "xarb-feeds"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Live market-data and execution clients: Binance spot/futures WS+REST, Polymarket gamma/CLOB WS+REST, EIP-712 order signing"
+
+[dependencies]
+xarb-core = { path = "../xarb-core" }
+xarb-hft = { path = "../xarb-hft" }
+arc-swap = { workspace = true }
+tokio = { workspace = true }
+tokio-tungstenite = { workspace = true }
+futures-util = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+k256 = { workspace = true }
+sha3 = { workspace = true }
+hmac = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+rand = { workspace = true }
+anyhow = { workspace = true }
+
+[lints]
+workspace = true
+
+[lints.rust]
+missing_docs = "allow"

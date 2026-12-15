@@ -1,0 +1,14 @@
+[package]
+name = "xarb-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "XARB numeric core: FV models, sigma calibration, books, triggers, multi-asset universe"
+
+[dependencies]
+
+[lints]
+workspace = true
+
+[lints.rust]
+missing_docs = "allow"
